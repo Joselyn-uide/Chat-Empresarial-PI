@@ -26,6 +26,7 @@ sesiones_activas = {}
 
 # Esquema de seguridad nativo para Swagger UI (Bearer Token)
 security = HTTPBearer()
+security_opcional= HTTPBearer(auto_error=False)
 
 # Modelos de entrada
 class UsuarioRegistro(BaseModel):
@@ -56,6 +57,12 @@ def obtener_sesion_actual(credentials: HTTPAuthorizationCredentials = Depends(se
         raise HTTPException(status_code=401, detail="Sesión inválida o expirada")
     return sesion
 
+def obtener_sesion_opcional(credentials: HTTPAuthorizationCredentials | None = Depends(security_opcional)):
+    if credentials is None:
+        return None
+    token = credentials.credentials.strip()
+    return sesiones_activas.get(token)
+
 def requerir_roles(roles_permitidos: set):
     def verificador(sesion: dict = Depends(obtener_sesion_actual)):
         if sesion["rol"] not in roles_permitidos:
@@ -66,13 +73,11 @@ def requerir_roles(roles_permitidos: set):
         return sesion
     return verificador
 
-# 1. Endpoint de Registro de Usuario
-@app.post("/register", status_code=201)
-def registrar_usuario(datos: UsuarioRegistro):
-    username = datos.username.strip()
-    rol = datos.rol.strip()
-    
-    if len(username) < 3 or len(datos.password) < 6:
+def _crear_cuenta_en_bd(username: str, password: str, rol: str):
+    username = username.strip()
+    rol = rol.strip()
+
+    if len(username) < 3 or len(password) < 6:
         raise HTTPException(status_code=400, detail="Usuario (min 3) o contraseña (min 6) muy cortos")
 
     if rol not in ROLES_VALIDOS:
@@ -80,14 +85,13 @@ def registrar_usuario(datos: UsuarioRegistro):
             status_code=400,
             detail=f"Rol inválido. Los roles permitidos según el diseño de seguridad son: {', '.join(sorted(ROLES_VALIDOS))}"
         )
-    
+
     usuarios = cargar_usuarios()
     if username in usuarios:
         raise HTTPException(status_code=409, detail="El usuario ya existe")
 
-    # Hashing + Salt con Bcrypt (nunca texto plano)
     salt = bcrypt.gensalt()
-    password_hash = bcrypt.hashpw(datos.password.encode("utf-8"), salt).decode("utf-8")
+    password_hash = bcrypt.hashpw(password.encode("utf-8"), salt).decode("utf-8")
 
     usuarios[username] = {
         "username": username,
@@ -95,10 +99,36 @@ def registrar_usuario(datos: UsuarioRegistro):
         "rol": rol
     }
     guardar_usuarios(usuarios)
-
     return {"mensaje": f"Usuario '{username}' registrado exitosamente", "rol": rol}
 
-# 2. Endpoint de Inicio de Sesión (Login)
+# 1. Endpoint de Registro de Usuario (nunca permite autoasignarse "Administrador")
+@app.post("/register", status_code=201)
+def registrar_usuario(
+    datos: UsuarioRegistro,
+    sesion: dict | None = Depends(obtener_sesion_opcional)
+):
+    rol_solicitado = datos.rol.strip()
+    es_admin = sesion is not None and sesion.get("rol") == "Administrador"
+
+    if rol_solicitado == "Administrador" and not es_admin:
+        raise HTTPException(
+            status_code=403,
+            detail="Acceso denegado: se requiere autorización de Administrador para asignar el rol Administrador."
+        )
+
+    rol_final = rol_solicitado if es_admin else "Empleado"
+    return _crear_cuenta_en_bd(datos.username, datos.password, rol_final)
+
+
+# 2. Endpoint exclusivo para que un Administrador cree cuentas (Empleado o Administrador)
+@app.post("/admin/usuarios/crear", status_code=201)
+def crear_usuario_administrativo(
+    datos: UsuarioRegistro,
+    _sesion: dict = Depends(requerir_roles({"Administrador"}))
+):
+    return _crear_cuenta_en_bd(datos.username, datos.password, datos.rol)
+
+# 3. Endpoint de Inicio de Sesión (Login)
 @app.post("/login")
 @limiter.limit("5/minute")
 def iniciar_sesion(request:Request, datos: UsuarioLogin):
@@ -124,8 +154,19 @@ def iniciar_sesion(request:Request, datos: UsuarioLogin):
         "rol": usuario["rol"],
         "token": token_sesion
     }
-    
-# 3. Recurso Operativo (Permitido para Empleados y Administradores)
+
+
+# 4. Validación de token para servicios internos (como el servidor TCP en Go)
+@app.get("/auth/validar")
+def validar_token_sesion(sesion: dict = Depends(obtener_sesion_actual)):
+    return {
+        "valido": True,
+        "username": sesion["username"],
+        "rol": sesion["rol"]
+    }
+
+
+# 5. Recurso Operativo (Permitido para Empleados y Administradores)
 @app.get("/chat/mensajes")
 def acceder_chat_operativo(sesion: dict = Depends(requerir_roles({"Empleado", "Administrador"}))):
     return {
@@ -135,7 +176,7 @@ def acceder_chat_operativo(sesion: dict = Depends(requerir_roles({"Empleado", "A
         "recurso": "Historial de chat activo y envío de mensajes corporativos"
     }
 
-# 4. Módulo Administrativo Exclusivo (Restringido solo a Administrador)
+# 6. Módulo Administrativo Exclusivo (Restringido solo a Administrador)
 @app.post("/admin/usuarios")
 def gestionar_cuentas_administrativas(sesion: dict = Depends(requerir_roles({"Administrador"}))):
     return {
