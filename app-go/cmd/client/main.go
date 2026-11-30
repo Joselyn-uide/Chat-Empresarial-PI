@@ -4,6 +4,7 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -35,8 +36,7 @@ func ejecutar() error {
 	fmt.Println("     Cliente de Chat Empresarial")
 	fmt.Println("========================================")
 
-	// Pedimos la IP, el puerto y el usuario, y los validamos antes de conectarnos.
-	// Si el usuario solo presiona Enter usamos 127.0.0.1:8080
+	urlAuth := leer(teclado, "URL Auth FastAPI [http://127.0.0.1:8000]: ", "http://127.0.0.1:8000")
 	ip, err := pedirValido(teclado, "IP del servidor [127.0.0.1]: ", "127.0.0.1", services.ValidarIP)
 	if err != nil {
 		return err
@@ -49,9 +49,18 @@ func ejecutar() error {
 	if err != nil {
 		return err
 	}
+	clave := leer(teclado, "Contraseña: ", "")
+	if strings.TrimSpace(clave) == "" {
+		return errors.New("la contraseña no puede estar vacía")
+	}
+	totpCode := leer(teclado, "Código TOTP (6 dígitos, Enter si no aplica): ", "")
 
-	// Creamos el usuario con el constructor del modelo
-	usuario, err := models.NewUsuario(nombre, "")
+	authRes, err := services.AutenticarFastAPI(urlAuth, nombre, clave, totpCode)
+	if err != nil {
+		return err
+	}
+
+	usuario, err := models.NewUsuario(authRes.Username, authRes.Rol, authRes.Token)
 	if err != nil {
 		return err
 	}

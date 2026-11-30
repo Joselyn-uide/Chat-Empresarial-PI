@@ -7,6 +7,7 @@ package handlers
 
 import (
 	"bufio"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
@@ -53,19 +54,53 @@ func NewClienteChat(usuario *models.Usuario, historial *storage.Historial) (*Cli
 	return &ClienteChat{usuario: usuario, historial: historial}, nil
 }
 
-// Conectar abre el socket TCP hacia la IP y el puerto que escribe el usuario.
-// Pusimos un límite de 5 segundos para que no se quede esperando para siempre.
+// Conectar abre el socket TCP y valida el token de sesión del usuario con el servidor.
 func (c *ClienteChat) Conectar(ip, puerto string) error {
 	ip, puerto = strings.TrimSpace(ip), strings.TrimSpace(puerto)
 	if ip == "" || puerto == "" {
 		return ErrDireccionInvalida
 	}
+	if strings.TrimSpace(c.usuario.GetToken()) == "" {
+		return errors.New("no se puede abrir el socket sin un token de sesión válido")
+	}
 
 	direccion := net.JoinHostPort(ip, puerto)
-	conexion, err := net.DialTimeout("tcp", direccion, 5*time.Second)
+	var (
+		conexion net.Conn
+		err      error
+	)
+
+	if cfgTLS := services.ConfigTLSClienteSocket(); cfgTLS != nil {
+		dialer := &net.Dialer{Timeout: 5 * time.Second}
+		conexion, err = tls.DialWithDialer(dialer, "tcp", direccion, cfgTLS)
+	} else {
+		conexion, err = net.DialTimeout("tcp", direccion, 5*time.Second)
+	}
 	if err != nil {
 		return fmt.Errorf("no se pudo conectar a %s: %w", direccion, err)
 	}
+
+	// Enviamos el token para que el servidor lo valide contra FastAPI
+	_ = conexion.SetDeadline(time.Now().Add(5 * time.Second))
+	if _, err := fmt.Fprintf(conexion, "AUTH %s\n", c.usuario.GetToken()); err != nil {
+		_ = conexion.Close()
+		return fmt.Errorf("error enviando credencial de sesión al servidor: %w", err)
+	}
+
+	lector := bufio.NewReader(conexion)
+	respuesta, err := lector.ReadString('\n')
+	_ = conexion.SetDeadline(time.Time{})
+	if err != nil {
+		_ = conexion.Close()
+		return fmt.Errorf("el servidor rechazó o cerró la conexión durante la validación: %w", err)
+	}
+
+	respuesta = strings.TrimSpace(respuesta)
+	if !strings.HasPrefix(respuesta, "AUTH_OK") {
+		_ = conexion.Close()
+		return fmt.Errorf("acceso denegado por el servidor: %s", respuesta)
+	}
+
 	c.conexion = conexion
 	return nil
 }
@@ -85,7 +120,10 @@ func (c *ClienteChat) EnviarMensaje(texto string) error {
 	}
 
 	mensaje, err := models.NewMensaje(c.usuario.GetNombreUsuario(), texto)
-	
+	if err != nil {
+		return err
+	}
+
 	// Enviamos el mensaje como una línea de texto, que es lo que entiende el servidor
 	linea := fmt.Sprintf("[%s] %s\n", mensaje.GetRemitente(), mensaje.GetContenido())
 	if _, err := c.conexion.Write([]byte(linea)); err != nil {

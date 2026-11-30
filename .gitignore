@@ -1,0 +1,5 @@
+﻿
+# Certificados y llaves TLS locales
+*.pem
+cert.pem
+key.pem

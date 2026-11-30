@@ -1,6 +1,12 @@
+import base64
+import hashlib
+import hmac
 import json
 import os
 import secrets
+import struct
+import time
+from datetime import datetime, timezone
 import bcrypt
 from fastapi import FastAPI, HTTPException, Depends, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
@@ -12,13 +18,14 @@ from slowapi.errors import RateLimitExceeded
 # Inicialización del limitador de tasa basado en la dirección IP del cliente
 limiter = Limiter(key_func=get_remote_address)
 
-app = FastAPI(title="Microservicio de Autenticación y Control de Acceso (RBAC) - Chat Empresarial")
+app = FastAPI(title="Microservicio de Autenticación y Control de Acceso (RBAC + 2FA) - Chat Empresarial")
 
 # Asociar el manejador de excepciones de Rate Limiting (HTTP 429)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 DB_FILE = "usuarios.json"
+AUDIT_FILE = "auditoria_accesos.json"
 ROLES_VALIDOS ={"Empleado", "Administrador"}
 
 # Almacén en memoria de sesiones activas: { token: {"username": ..., "rol": ...} }
@@ -33,10 +40,44 @@ class UsuarioRegistro(BaseModel):
     username: str
     password: str
     rol: str = "Empleado"
+    habilitar_2fa: bool = True
 
 class UsuarioLogin(BaseModel):
     username: str
     password: str
+    totp_code: str | None = None 
+    
+    
+def generar_secreto_totp() -> str:
+    # Genera secreto en Base32 (16 bytes -> 26 chars) compatible con RFC 6238
+    raw = secrets.token_bytes(16)
+    return base64.b32encode(raw).decode("utf-8").rstrip("=")
+
+
+def calcular_totp(secreto_b32: str, offset_ventanas: int = 0) -> str:
+    limpio = secreto_b32.strip().upper()
+    padding = "=" * ((8 - len(limpio) % 8) % 8)
+    key = base64.b32decode(limpio + padding, casefold=True)
+    contador = int(time.time() // 30) + offset_ventanas
+    msg = struct.pack(">Q", contador)
+    digest = hmac.new(key, msg, hashlib.sha1).digest()
+    offset = digest[-1] & 0x0F
+    codigo = (struct.unpack(">I", digest[offset:offset + 4])[0] & 0x7FFFFFFF) % 1_000_000
+    return f"{codigo:06d}"
+
+
+def verificar_totp(secreto_b32: str, codigo_ingresado: str | None) -> bool:
+    if not secreto_b32 or not codigo_ingresado:
+        return False
+    limpio_cod = codigo_ingresado.strip()
+    if not (len(limpio_cod) == 6 and limpio_cod.isdigit()):
+        return False
+    # Acepta ventana actual y +/- 1 ventana (30s) por desfase de reloj
+    for delta in (-1, 0, 1):
+        if hmac.compare_digest(calcular_totp(secreto_b32, delta), limpio_cod):
+            return True
+    return False
+
 
 # Funciones auxiliares para leer/guardar usuarios
 def cargar_usuarios() -> dict:
@@ -48,6 +89,25 @@ def cargar_usuarios() -> dict:
 def guardar_usuarios(usuarios: dict):
     with open(DB_FILE, "w", encoding="utf-8") as f:
         json.dump(usuarios, f, indent=4)
+
+def registrar_auditoria(username: str, ip: str, exito: bool, detalle: str):
+    registros = []
+    if os.path.exists(AUDIT_FILE):
+        try:
+            with open(AUDIT_FILE, "r", encoding="utf-8") as f:
+                registros = json.load(f)
+        except Exception:
+            registros = []
+
+    registros.append({
+        "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+        "username": username or "desconocido",
+        "ip": ip,
+        "resultado": "EXITO" if exito else "RECHAZADO",
+        "detalle": detalle
+    })
+    with open(AUDIT_FILE, "w", encoding="utf-8") as f:
+        json.dump(registros, f, indent=2, ensure_ascii=False)
 
 # Dependencia de Autorización RBAC
 def obtener_sesion_actual(credentials: HTTPAuthorizationCredentials = Depends(security)):
@@ -73,11 +133,11 @@ def requerir_roles(roles_permitidos: set):
         return sesion
     return verificador
 
-def _crear_cuenta_en_bd(username: str, password: str, rol: str):
+def _crear_cuenta_en_bd(username: str, password: str, rol: str, habilitar_2fa: bool = True):
     username = username.strip()
     rol = rol.strip()
 
-    if len(username) < 3 or len(password) < 6:
+    if len(username) < 3 or len(datos_pass := password) < 6:
         raise HTTPException(status_code=400, detail="Usuario (min 3) o contraseña (min 6) muy cortos")
 
     if rol not in ROLES_VALIDOS:
@@ -91,15 +151,25 @@ def _crear_cuenta_en_bd(username: str, password: str, rol: str):
         raise HTTPException(status_code=409, detail="El usuario ya existe")
 
     salt = bcrypt.gensalt()
-    password_hash = bcrypt.hashpw(password.encode("utf-8"), salt).decode("utf-8")
+    password_hash = bcrypt.hashpw(datos_pass.encode("utf-8"), salt).decode("utf-8")
+    totp_secret = generar_secreto_totp() if habilitar_2fa else None
 
     usuarios[username] = {
         "username": username,
         "password_hash": password_hash,
-        "rol": rol
+        "rol": rol,
+        "2fa_habilitado": habilitar_2fa,
+        "totp_secret": totp_secret
     }
     guardar_usuarios(usuarios)
-    return {"mensaje": f"Usuario '{username}' registrado exitosamente", "rol": rol}
+    respuesta = {
+        "mensaje": f"Usuario '{username}' registrado exitosamente",
+        "rol": rol,
+        "2fa_habilitado": habilitar_2fa
+    }
+    if totp_secret:
+        respuesta["totp_secret"] = totp_secret
+    return respuesta
 
 # 1. Endpoint de Registro de Usuario (nunca permite autoasignarse "Administrador")
 @app.post("/register", status_code=201)
@@ -117,7 +187,7 @@ def registrar_usuario(
         )
 
     rol_final = rol_solicitado if es_admin else "Empleado"
-    return _crear_cuenta_en_bd(datos.username, datos.password, rol_final)
+    return _crear_cuenta_en_bd(datos.username, datos.password, rol_final, datos.habilitar_2fa)
 
 
 # 2. Endpoint exclusivo para que un Administrador cree cuentas (Empleado o Administrador)
@@ -126,21 +196,40 @@ def crear_usuario_administrativo(
     datos: UsuarioRegistro,
     _sesion: dict = Depends(requerir_roles({"Administrador"}))
 ):
-    return _crear_cuenta_en_bd(datos.username, datos.password, datos.rol)
+    return _crear_cuenta_en_bd(datos.username, datos.password, datos.rol, datos.habilitar_2fa)
 
 # 3. Endpoint de Inicio de Sesión (Login)
 @app.post("/login")
 @limiter.limit("5/minute")
 def iniciar_sesion(request:Request, datos: UsuarioLogin):
+    ip_cliente = request.client.host if request.client else "desconocida"
+    usuario_nombre = datos.username.strip()
     usuarios = cargar_usuarios()
-    usuario = usuarios.get(datos.username.strip())
+    usuario = usuarios.get(usuario_nombre)
 
     # Verificar existencia y comparar hash
     if not usuario or not bcrypt.checkpw(
         datos.password.encode("utf-8"),
         usuario["password_hash"].encode("utf-8")
     ):
+        registrar_auditoria(usuario_nombre, ip_cliente, False, "Credenciales inválidas (HTTP 401)")
         raise HTTPException(status_code=401, detail="Credenciales inválidas")
+    
+    # Si el usuario existía de antes sin secreto TOTP, lo inicializamos al activar 2FA
+    usa_2fa = usuario.get("2fa_habilitado", True)
+    if usa_2fa and not usuario.get("totp_secret"):
+        usuario["2fa_habilitado"] = True
+        usuario["totp_secret"] = generar_secreto_totp()
+        usuarios[usuario_nombre] = usuario
+        guardar_usuarios(usuarios)
+
+    if usa_2fa:
+        if not datos.totp_code:
+            registrar_auditoria(usuario_nombre, ip_cliente, False, "Código TOTP faltante (HTTP 401)")
+            raise HTTPException(status_code=401, detail="Segundo factor TOTP requerido")
+        if not verificar_totp(usuario["totp_secret"], datos.totp_code):
+            registrar_auditoria(usuario_nombre, ip_cliente, False, "Código TOTP inválido o vencido (HTTP 401)")
+            raise HTTPException(status_code=401, detail="Código TOTP inválido o expirado")
 
     # Generar token de sesión temporal
     token_sesion = secrets.token_hex(16)
@@ -148,6 +237,7 @@ def iniciar_sesion(request:Request, datos: UsuarioLogin):
         "username": usuario["username"],
         "rol": usuario["rol"]
     }
+    registrar_auditoria(usuario_nombre, ip_cliente, True, "Autenticación 2FA exitosa (HTTP 200)")
     return {
         "mensaje": "Autenticación exitosa",
         "username": usuario["username"],
@@ -185,3 +275,11 @@ def gestionar_cuentas_administrativas(sesion: dict = Depends(requerir_roles({"Ad
         "rol": sesion["rol"],
         "mensaje": "Acción administrativa ejecutada con éxito (Gestión de cuentas/auditoría)"
     } 
+    
+# 7. Endpoint de Auditoría de Accesos (Solo Administrador)
+@app.get("/admin/auditoria")
+def consultar_auditoria(sesion: dict = Depends(requerir_roles({"Administrador"}))):
+    if not os.path.exists(AUDIT_FILE):
+        return {"registros": []}
+    with open(AUDIT_FILE, "r", encoding="utf-8") as f:
+        return {"registros": json.load(f)}
