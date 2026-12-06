@@ -1,1 +1,4 @@
-
+fastapi>=0.110
+uvicorn>=0.29
+bcrypt>=4.1
+slowapi>=0.1.9

@@ -28,8 +28,12 @@ DB_FILE = "usuarios.json"
 AUDIT_FILE = "auditoria_accesos.json"
 ROLES_VALIDOS ={"Empleado", "Administrador"}
 
-# Almacén en memoria de sesiones activas: { token: {"username": ..., "rol": ...} }
+# Almacén en memoria de sesiones activas: { token: {"username": ..., "rol": ..., "expira": ...} }
 sesiones_activas = {}
+SESION_MINUTOS = 60  # Tiempo de vida del token de sesión
+
+# Último código TOTP aceptado por usuario, para que no se pueda reutilizar (RF-SEC-06)
+ultimo_totp_usado = {}
 
 # Esquema de seguridad nativo para Swagger UI (Bearer Token)
 security = HTTPBearer()
@@ -113,7 +117,8 @@ def registrar_auditoria(username: str, ip: str, exito: bool, detalle: str):
 def obtener_sesion_actual(credentials: HTTPAuthorizationCredentials = Depends(security)):
     token = credentials.credentials.strip()
     sesion = sesiones_activas.get(token)
-    if not sesion:
+    if not sesion or sesion["expira"] < time.time():
+        sesiones_activas.pop(token, None)  # Si venció, la eliminamos
         raise HTTPException(status_code=401, detail="Sesión inválida o expirada")
     return sesion
 
@@ -121,7 +126,10 @@ def obtener_sesion_opcional(credentials: HTTPAuthorizationCredentials | None = D
     if credentials is None:
         return None
     token = credentials.credentials.strip()
-    return sesiones_activas.get(token)
+    sesion = sesiones_activas.get(token)
+    if not sesion or sesion["expira"] < time.time():
+        return None
+    return sesion
 
 def requerir_roles(roles_permitidos: set):
     def verificador(sesion: dict = Depends(obtener_sesion_actual)):
@@ -227,15 +235,22 @@ def iniciar_sesion(request:Request, datos: UsuarioLogin):
         if not datos.totp_code:
             registrar_auditoria(usuario_nombre, ip_cliente, False, "Código TOTP faltante (HTTP 401)")
             raise HTTPException(status_code=401, detail="Segundo factor TOTP requerido")
+        if datos.totp_code.strip() == ultimo_totp_usado.get(usuario_nombre):
+            registrar_auditoria(usuario_nombre, ip_cliente, False, "Código TOTP reutilizado (HTTP 401)")
+            raise HTTPException(status_code=401, detail="Código TOTP ya utilizado, espere el siguiente")
         if not verificar_totp(usuario["totp_secret"], datos.totp_code):
             registrar_auditoria(usuario_nombre, ip_cliente, False, "Código TOTP inválido o vencido (HTTP 401)")
             raise HTTPException(status_code=401, detail="Código TOTP inválido o expirado")
 
-    # Generar token de sesión temporal
+    if usa_2fa:
+        ultimo_totp_usado[usuario_nombre] = datos.totp_code.strip()
+
+    # Generar token de sesión temporal (vence en SESION_MINUTOS)
     token_sesion = secrets.token_hex(16)
     sesiones_activas[token_sesion] = {
         "username": usuario["username"],
-        "rol": usuario["rol"]
+        "rol": usuario["rol"],
+        "expira": time.time() + SESION_MINUTOS * 60
     }
     registrar_auditoria(usuario_nombre, ip_cliente, True, "Autenticación 2FA exitosa (HTTP 200)")
     return {

@@ -3,3 +3,10 @@
 *.pem
 cert.pem
 key.pem
+
+# Datos del servicio de autenticación (contienen hashes y secretos TOTP: nunca se suben)
+auth-service/usuarios.json
+auth-service/auditoria_accesos.json
+__pycache__/
+*.pyc
+.env
