@@ -124,8 +124,8 @@ func (c *ClienteChat) EnviarMensaje(texto string) error {
 		return err
 	}
 
-	// Enviamos el mensaje como una línea de texto, que es lo que entiende el servidor
-	linea := fmt.Sprintf("[%s] %s\n", mensaje.GetRemitente(), mensaje.GetContenido())
+	// Enviamos solo el texto: el servidor le agrega el nombre del usuario autenticado
+	linea := mensaje.GetContenido() + "\n"
 	if _, err := c.conexion.Write([]byte(linea)); err != nil {
 		return fmt.Errorf("error al enviar el mensaje: %w", err)
 	}
@@ -167,6 +167,20 @@ func (c *ClienteChat) Escuchar(mostrar func(*models.Mensaje), fin chan<- error) 
 		}
 		mostrar(respuesta)
 	}
+}
+
+// ComandoConectados pide al servidor la lista de usuarios conectados (solo Administrador).
+const ComandoConectados = "/conectados"
+
+// ConsultarConectados envía el comando administrativo. La respuesta llega por Escuchar().
+func (c *ClienteChat) ConsultarConectados() error {
+	if c.conexion == nil {
+		return ErrNoConectado
+	}
+	if _, err := c.conexion.Write([]byte(ComandoConectados + "\n")); err != nil {
+		return fmt.Errorf("error al enviar el comando: %w", err)
+	}
+	return nil
 }
 
 // Desconectar envía el comando SALIR al servidor y cierra el socket de forma ordenada.

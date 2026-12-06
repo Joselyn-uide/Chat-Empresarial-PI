@@ -114,6 +114,11 @@ func ejecutar() error {
 			} else {
 				fmt.Println("Historial guardado en", ruta)
 			}
+		case "5":
+			// Opción administrativa: el servidor decide si el rol tiene permiso
+			if err := cliente.ConsultarConectados(); err != nil {
+				fmt.Println("No se pudo consultar:", err)
+			}
 		case "4", handlers.ComandoSalir:
 			// Salir: enviamos SALIR al servidor y cerramos el socket de forma ordenada
 			if err := cliente.Desconectar(); err != nil {
@@ -124,7 +129,7 @@ func ejecutar() error {
 		case "":
 			// Si el usuario solo presiona Enter, volvemos a mostrar el menú
 		default:
-			fmt.Println("Opción no válida. Elige un número del 1 al 4.")
+			fmt.Println("Opción no válida. Elige un número del 1 al 5.")
 		}
 	}
 }
@@ -136,6 +141,7 @@ func mostrarMenu() {
 	fmt.Println("2. Ver historial de la sesión")
 	fmt.Println("3. Guardar historial en JSON")
 	fmt.Println("4. Salir (SALIR)")
+	fmt.Println("5. Ver usuarios conectados (solo Administrador)")
 }
 
 // mostrarHistorial recorre los mensajes guardados y los muestra con su hora y remitente.

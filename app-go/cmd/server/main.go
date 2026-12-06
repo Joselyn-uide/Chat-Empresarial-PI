@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -17,6 +18,12 @@ import (
 )
 
 const MaxConexionesSimultaneas = 3 // Límite configurable (ej. 3 para pruebas, 50 en producción)
+
+// Comando del chat que solo puede usar el rol Administrador (control de autorización en Go).
+const (
+	ComandoConectados = "/conectados"
+	RolAdministrador  = "Administrador"
+)
 
 // Guardamos las conexiones de todos los clientes conectados para poder
 // reenviarles los mensajes (broadcast). Usamos un mutex porque cada cliente
@@ -34,7 +41,11 @@ type validacionTokenResp struct {
 }
 
 func main() {
-	puerto := ":8080"
+	// Dirección de escucha configurable: CHAT_ADDR=0.0.0.0:8080 (por defecto :8080)
+	puerto := strings.TrimSpace(os.Getenv("CHAT_ADDR"))
+	if puerto == "" {
+		puerto = ":8080"
+	}
 	certFile := strings.TrimSpace(os.Getenv("TLS_CERT"))
 	keyFile := strings.TrimSpace(os.Getenv("TLS_KEY"))
 
@@ -146,6 +157,18 @@ func quitarCliente(conexion net.Conn) {
 	delete(clientes, conexion)
 }
 
+// listarConectados devuelve los nombres de los usuarios conectados, ordenados.
+func listarConectados() string {
+	clientesMu.Lock()
+	defer clientesMu.Unlock()
+	nombres := make([]string, 0, len(clientes))
+	for _, nombre := range clientes {
+		nombres = append(nombres, nombre)
+	}
+	sort.Strings(nombres)
+	return strings.Join(nombres, ", ")
+}
+
 // difundir envía un mensaje a todos los clientes conectados, excepto al remitente.
 // Si falla el envío a uno de ellos, lo informamos y seguimos con los demás.
 func difundir(remitente net.Conn, mensaje string) {
@@ -187,7 +210,7 @@ func manejarCliente(conexion net.Conn) {
 
 	authURL := strings.TrimSpace(os.Getenv("AUTH_SERVICE_URL"))
 	if authURL == "" {
-		authURL = "https://127.0.0.1:8000"
+		authURL = "http://127.0.0.1:8000"
 	}
 	sesionValidada, err := validarTokenConFastAPI(authURL, partes[1])
 	if err != nil {
@@ -229,8 +252,28 @@ func manejarCliente(conexion net.Conn) {
 			break
 		}
 
-		fmt.Printf("Mensaje recibido de [%s - %s]: %s\n", sesionValidada.Username, direccionCliente, mensajeLimpio)
-		_, _ = conexion.Write([]byte("Servidor recibido -> " + mensajeLimpio + "\n"))
-		difundir(conexion, mensajeLimpio)
+		// Autorización: el comando /conectados es exclusivo del rol Administrador
+		if mensajeLimpio == ComandoConectados {
+			if sesionValidada.Rol != RolAdministrador {
+				fmt.Printf("Acceso denegado: '%s' (rol %s) intentó usar %s\n", sesionValidada.Username, sesionValidada.Rol, ComandoConectados)
+				_, _ = conexion.Write([]byte("ACCESO_DENEGADO: el comando /conectados es exclusivo del rol Administrador\n"))
+				continue
+			}
+			_, _ = conexion.Write([]byte("Usuarios conectados: " + listarConectados() + "\n"))
+			continue
+		}
+
+		// Validamos también en el servidor, porque un cliente modificado podría saltarse la validación local
+		texto, err := services.ValidarMensaje(mensajeLimpio)
+		if err != nil {
+			_, _ = conexion.Write([]byte("ERROR: mensaje rechazado: " + err.Error() + "\n"))
+			continue
+		}
+
+		// El remitente lo pone el servidor con el usuario validado por FastAPI, no el cliente
+		linea := fmt.Sprintf("[%s] %s", sesionValidada.Username, texto)
+		fmt.Printf("Mensaje recibido de %s: %s\n", direccionCliente, linea)
+		_, _ = conexion.Write([]byte("Servidor recibido -> " + texto + "\n"))
+		difundir(conexion, linea)
 	}
 }
