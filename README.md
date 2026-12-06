@@ -34,130 +34,159 @@ El proyecto abarca el diseño e implementación de un sistema que combina softwa
 
 ---
 
-## Video
-Avance 1: https://drive.google.com/file/d/1BgLwMJoLMNJwATurPaoKMaBrOg6PJpEg/view?usp=drivesdk
-Avance 2: https://youtube.com/watch?v=4O63v6W47ZY&feature=shared
----
+## Arquitectura
+~~~
+[Cliente Go] --(1) POST /login usuario+contraseña+TOTP--> [FastAPI :8000]
+     |                                                         |
+     |<------------------- token de sesión (60 min) -----------|
+     |
+     +--(2) socket TCP/TLS :8080 "AUTH <token>"--> [Servidor Go] --(3) GET /auth/validar--> [FastAPI]
+                                                        |
+                          AUTH_OK / AUTH_ERR <----------+ (usuario y rol verificados)
+~~~
+El cliente se autentica primero en FastAPI y solo con un token válido el servidor Go lo admite en el chat. El servidor toma el nombre y el rol del usuario desde FastAPI, no desde el cliente.
 
 ## Requisitos de software
 | Herramienta | Versión | Uso |
 |---|---|---|
-| Go | 1.21 o superior (probado con VERSION_AQUI) | Compilar y ejecutar el servidor y el cliente |
+| Go | 1.21 o superior (probado con go1.24) | Compilar y ejecutar el servidor y el cliente |
+| Python | 3.10 o superior | Ejecutar el servicio de autenticación FastAPI |
 | Git | Cualquier versión reciente | Clonar el repositorio |
-| Terminal | Bash, PowerShell o la terminal de GitHub Codespaces | Ejecutar los comandos |
+| OpenSSL (opcional) | Cualquier versión reciente | Generar el certificado TLS de pruebas |
 
-No se necesitan librerías externas: el proyecto usa solo la librería estándar de Go.
+La aplicación Go usa solo la librería estándar. Las librerías de Python están en `auth-service/requirements.txt`.
 
-## Estructura del código (`app-go/`)
+## Estructura del repositorio
 ~~~
-app-go/
-├── go.mod → Módulo chat-empresarial
-├── cmd/
-│ ├── server/main.go → Servidor TCP (una goroutine por cliente y reenvío a todos)
-│ └── client/main.go → Cliente de consola con menú interactivo
-├── internal/
-│ ├── models/ → Estructuras Usuario y Mensaje
-│ ├── handlers/cliente.go → Lógica de conexión del cliente (ClienteChat)
-│ ├── services/ → Validaciones de entrada (mensaje, usuario, IP y puerto)
-│ └── storage/ → Historial de la sesión en memoria y exportación a JSON
-└── data/ → Historiales exportados en JSON (no se suben al repositorio)
+Chat-Empresarial-PI/
+├── app-go/
+│   ├── go.mod                         → Módulo chat-empresarial
+│   ├── cmd/server/main.go             → Servidor TCP/TLS: valida tokens, difunde mensajes, límite de conexiones
+│   ├── cmd/client/main.go             → Cliente de consola con login y menú
+│   └── internal/
+│       ├── models/                    → Usuario y Mensaje (con serialización JSON)
+│       ├── handlers/cliente.go        → ClienteChat: conectar, enviar, escuchar, desconectar
+│       ├── services/validaciones.go   → Validaciones de entrada
+│       ├── services/auth_client.go    → Cliente HTTP hacia FastAPI (/login)
+│       ├── services/tls_helper.go     → Configuración TLS (verificación de certificado)
+│       └── storage/                   → Historial en memoria y exportación JSON
+├── auth-service/
+│   ├── app/main.py                    → FastAPI: registro, login con bcrypt + TOTP, RBAC, auditoría
+│   ├── crear_admin.py                 → Crea el primer Administrador (solo desde el servidor)
+│   ├── totp_helper.py                 → Genera el código TOTP de prueba a partir del secreto
+│   ├── tests/                         → Scripts de pruebas de seguridad
+│   └── requirements.txt
+├── network/                           → Topología Packet Tracer, direccionamiento y diagramas
+├── research/                          → Instrumento y datos de medición (Estadística)
+└── docs/                              → Informes de fases anteriores
 ~~~
 
-
-## Cómo ejecutar el proyecto paso a paso
-1. Clonar el repositorio y entrar a la carpeta del código:
+## Instalación y ejecución paso a paso
+1. Clonar el repositorio:
    ```bash
    git clone https://github.com/Joselyn-uide/Chat-Empresarial-PI.git
-   cd Chat-Empresarial-PI/app-go
+   cd Chat-Empresarial-PI
    ```
-2. Comprobar que Go está instalado:
+2. **Servicio de autenticación (Terminal 1):**
    ```bash
-   go version
+   cd auth-service
+   pip install -r requirements.txt
+   python crear_admin.py              # solo la primera vez: crea el Administrador
+   uvicorn app.main:app --host 0.0.0.0 --port 8000
    ```
-3. **Terminal 1, iniciar el servidor:**
+   Los empleados se registran con `POST /register` (Swagger en `http://127.0.0.1:8000/docs`). El rol siempre queda como Empleado; solo un Administrador autenticado puede crear otro Administrador (`POST /admin/usuarios/crear`).
+3. **Servidor de chat (Terminal 2):**
    ```bash
+   cd app-go
    go run ./cmd/server
    ```
-   Debe mostrar `Esperando conexiones en el puerto :8080`.
-4. **Terminal 2 (y 3 para un segundo usuario), iniciar el cliente:**
+4. **Cliente (Terminal 3, y otra para un segundo usuario):**
    ```bash
+   cd app-go
    go run ./cmd/client
    ```
-   Presionar Enter para usar la IP `127.0.0.1` y el puerto `8080` por defecto, y escribir un nombre de usuario.
-5. Usar el menú del cliente:
+   Ingresar la URL de FastAPI, la IP y el puerto del servidor (Enter usa los valores por defecto), el usuario, la contraseña y el código TOTP. Para obtener el código de prueba: `python auth-service/totp_helper.py <SECRETO_TOTP>`.
+5. Menú del cliente:
    - `1` Enviar mensaje
    - `2` Ver el historial de la sesión
    - `3` Guardar el historial en JSON (carpeta `data/`)
-   - `4` Salir (envía el comando `SALIR`)
+   - `4` Salir (envía `SALIR`)
+   - `5` Ver usuarios conectados (solo rol Administrador)
 
-Para generar ejecutables en lugar de usar `go run`:
+## Variables de entorno
+| Variable | Componente | Valor por defecto | Descripción |
+|---|---|---|---|
+| `CHAT_ADDR` | Servidor Go | `:8080` | IP y puerto de escucha del chat (ej. `0.0.0.0:8080`) |
+| `AUTH_SERVICE_URL` | Servidor Go | `http://127.0.0.1:8000` | Dirección de FastAPI para validar tokens |
+| `TLS_CERT`, `TLS_KEY` | Servidor Go | (vacío) | Certificado y llave: si se definen, el chat usa TLS |
+| `TLS_SOCKET` | Cliente Go | (vacío) | `1` para conectarse al chat por TLS |
+| `TLS_CA_FILE` | Cliente y servidor Go | (vacío) | Certificado de confianza para verificar el TLS |
+| `TLS_SKIP_VERIFY` | Cliente y servidor Go | (vacío) | `1` omite la verificación del certificado (solo pruebas) |
+
+### Activar TLS en el chat
 ```bash
-go build -o servidor ./cmd/server
-go build -o cliente ./cmd/client
+openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 90 \
+  -subj "/CN=chat-empresarial" -addext "subjectAltName=IP:127.0.0.1"
+TLS_CERT=cert.pem TLS_KEY=key.pem go run ./cmd/server          # servidor
+TLS_SOCKET=1 TLS_CA_FILE=cert.pem go run ./cmd/client          # cliente
 ```
+Si el servidor está en otra sede, se agrega su IP al `subjectAltName`. Los archivos `.pem` no se suben al repositorio.
+
+## Datos de prueba seguros
+El repositorio no incluye usuarios, contraseñas, tokens ni secretos TOTP. `usuarios.json` y `auditoria_accesos.json` se generan al ejecutar el servicio y están en `.gitignore`.
 
 ## Pruebas
 ```bash
-go vet ./...      # análisis estático del código
+cd app-go
+go vet ./...      # análisis estático
 go test ./...     # pruebas unitarias de validaciones e historial
+go test -race ./...
+python probar_concurrencia.py <TOKEN>   # límite de conexiones simultáneas
 ```
 
-## Declaración de uso de Inteligencia Artificial
-En el desarrollo de este proyecto utilizamos las siguientes herramientas de Inteligencia Artificial como apoyo:
-**Claude (Anthropic)** 
-**ChatGPT (OpenAI)**
-**Gemini (Google)** 
-||como herramienta de apoyo para:
+## Licencia
+Este proyecto se distribuye bajo la licencia **GNU General Public License v3.0** (archivo `LICENSE`).
 
-- Orientación paso a paso en la estructura modular del código en Go, el manejo de errores y la concurrencia.
-- Sugerencias de código para el cliente, el historial, las validaciones y el reenvío de mensajes del servidor, que revisamos, probamos y adaptamos al proyecto.
+## Créditos y atribuciones
+- Librería estándar de Go (The Go Authors, licencia BSD).
+- FastAPI, Uvicorn, Pydantic (licencia MIT), bcrypt (licencia Apache 2.0) y slowapi (licencia MIT).
+- Algoritmo TOTP según el RFC 6238, implementado con la librería estándar de Python.
+- Cisco Packet Tracer para la simulación de la red.
+- Diagramas y capturas: elaboración propia.
+
+## Declaración de uso de Inteligencia Artificial
+Utilizamos **Claude (Anthropic)**, **ChatGPT (OpenAI)** y **Gemini (Google)** como herramientas de apoyo para:
+- Orientación en la estructura modular del código en Go, el manejo de errores y la concurrencia.
+- Sugerencias de código para el cliente, el historial, las validaciones, la integración con FastAPI y TLS, que revisamos, probamos y adaptamos.
+- Revisión de redacción de la documentación.
 
 Todo el código fue revisado, ejecutado y validado por los integrantes del equipo, quienes entienden y pueden explicar su funcionamiento.
 
-
 ## Funcionalidades implementadas
-
-- Comunicación cliente-servidor mediante protocolo TCP.
-- Conexión simultánea de múltiples usuarios.
-- Envío y recepción de mensajes en tiempo real.
-- Identificación de usuarios mediante nombres.
-- Visualización del historial de mensajes de la sesión.
-- Exportación del historial de conversaciones en formato JSON.
-- Validación de usuarios, mensajes, direcciones IP y puertos.
-- Servicio de autenticación mediante FastAPI.
-
-## Versión de Go utilizada
-go version go1.27.3 linux/amd64
+- Comunicación cliente-servidor por TCP, con TLS opcional verificado.
+- Autenticación en FastAPI con bcrypt y segundo factor TOTP antes de abrir el socket.
+- Validación del token de sesión en el servidor Go (`/auth/validar`) y rechazo de tokens inválidos.
+- Autorización por roles: comando `/conectados` solo para Administrador; RBAC en FastAPI.
+- Varios usuarios simultáneos, con límite de conexiones concurrentes en el servidor.
+- Envío y recepción de mensajes en tiempo real; el servidor identifica al remitente.
+- Validación de mensajes en el cliente y en el servidor.
+- Historial de la sesión en memoria con exportación e importación JSON.
+- Registro de auditoría de inicios de sesión.
 
 ## Limitaciones conocidas
-
-- El sistema está diseñado para ejecutarse en un entorno local o en una red privada.
-- La comunicación está limitada al intercambio de mensajes de texto.
-- El historial de conversación se mantiene en memoria durante la sesión.
-- No cuenta con persistencia automática de conversaciones entre ejecuciones.
-- La disponibilidad del chat depende de que el servidor se encuentre activo.
+- Las sesiones de FastAPI se guardan en memoria: si el servicio se reinicia, los usuarios deben volver a iniciar sesión.
+- Los usuarios se guardan en un archivo JSON y no en una base de datos.
+- El historial del chat no se guarda de forma automática ni cifrada (AES planificado como trabajo futuro).
+- FastAPI se ejecuta por HTTP en el entorno de pruebas; para HTTPS se debe iniciar Uvicorn con `--ssl-certfile` y `--ssl-keyfile`.
 
 ## Autores y contribuciones
+Joselyn Paulet Laguna Puetate: diseño, desarrollo e implementación del sistema de chat, documentación y pruebas.
 
-Joselyn Paulet Laguna Puetate: Participación en el diseño, desarrollo e implementación del sistema de chat empresarial, así como en la documentación y pruebas del proyecto.
+Jose Emiliano Velasco Sosa: programación del servidor y cliente en Go, integración con FastAPI y validación del funcionamiento.
 
-Jose Emiliano Velasco Sosa: Participación en la programación del servidor y cliente en Go, implementación de funcionalidades de comunicación y validación del funcionamiento del sistema.
+Darwin Oswaldo Román Aguirre: infraestructura de red, integración de componentes, documentación y pruebas de conectividad.
 
-Darwin Oswaldo Román Aguirre: Participación en la configuración de la infraestructura de red, integración de componentes del sistema, documentación y pruebas de conectividad.
-
-## Dirección IP, puerto y parámetros configurables
-
-El sistema permite configurar la dirección IP y el puerto del servidor desde el cliente antes de establecer la conexión.
-
-| Parámetro | Valor predeterminado | Descripción |
-|---|---|---|
-| Dirección IP | 127.0.0.1 | Dirección local del servidor (localhost). |
-| Puerto | 8080 | Puerto utilizado para la comunicación mediante sockets TCP. |
-| Protocolo | TCP | Protocolo de comunicación entre cliente y servidor. |
-| Tiempo de espera | 5 segundos | Tiempo máximo de espera para establecer la conexión. |
-
-**Validaciones de configuración:**
-- La dirección IP debe tener un formato válido o corresponder a localhost.
-- El puerto debe ser un número comprendido entre 1 y 65535.
-- Si el usuario presiona Enter, se utilizan los valores predeterminados: 127.0.0.1 y 8080.
-- El nombre de usuario debe tener entre 3 y 20 caracteres.
+## Videos
+- Avance 1: https://drive.google.com/file/d/1BgLwMJoLMNJwATurPaoKMaBrOg6PJpEg/view?usp=drivesdk
+- Avance 2: https://youtube.com/watch?v=4O63v6W47ZY&feature=shared
+- Final: (agregar enlace)

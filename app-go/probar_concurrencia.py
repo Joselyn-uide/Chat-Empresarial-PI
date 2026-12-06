@@ -1,6 +1,10 @@
-import socket, threading, time
+import socket, sys, threading, time
 
-TOKEN = "b153affa8d0172128e03969628ca4ad0"
+# Uso: python probar_concurrencia.py <TOKEN_DE_SESION>
+# El token se pasa al ejecutar; no se guarda en el repositorio.
+if len(sys.argv) < 2:
+    sys.exit("Uso: python probar_concurrencia.py <TOKEN_DE_SESION>")
+TOKEN = sys.argv[1]
 
 def intentar_conectar(i):
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
