@@ -129,6 +129,7 @@ TLS_SOCKET=1 TLS_CA_FILE=cert.pem go run ./cmd/client          # cliente
 Si el servidor está en otra sede, se agrega su IP al `subjectAltName`. Los archivos `.pem` no se suben al repositorio.
 
 ## Pruebas
+```bash
 python probar_concurrencia.py <TOKEN>   # límite de conexiones simultáneas
 ```
 
