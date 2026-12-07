@@ -6,6 +6,7 @@ key.pem
 
 # Datos del servicio de autenticación (contienen hashes y secretos TOTP: nunca se suben)
 auth-service/usuarios.json
+auth-service/usuarios.db
 auth-service/auditoria_accesos.json
 __pycache__/
 *.pyc

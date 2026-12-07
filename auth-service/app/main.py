@@ -4,8 +4,10 @@ import hmac
 import json
 import os
 import secrets
+import sqlite3
 import struct
 import time
+from contextlib import closing
 from datetime import datetime, timezone
 import bcrypt
 from fastapi import FastAPI, HTTPException, Depends, Request
@@ -24,7 +26,7 @@ app = FastAPI(title="Microservicio de Autenticación y Control de Acceso (RBAC +
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
-DB_FILE = "usuarios.json"
+DB_FILE = "usuarios.db"  # Base de datos SQLite (antes usuarios.json)
 AUDIT_FILE = "auditoria_accesos.json"
 ROLES_VALIDOS ={"Empleado", "Administrador"}
 
@@ -83,16 +85,41 @@ def verificar_totp(secreto_b32: str, codigo_ingresado: str | None) -> bool:
     return False
 
 
-# Funciones auxiliares para leer/guardar usuarios
+# Funciones auxiliares para leer/guardar usuarios en la base de datos SQLite.
+# El resto del código sigue trabajando con un diccionario, igual que con el JSON.
+def conectar_bd():
+    con = sqlite3.connect(DB_FILE)
+    con.execute("""
+        CREATE TABLE IF NOT EXISTS usuarios (
+            username         TEXT PRIMARY KEY,
+            password_hash    TEXT NOT NULL,
+            rol              TEXT NOT NULL CHECK (rol IN ('Empleado', 'Administrador')),
+            dos_fa_habilitado INTEGER NOT NULL,
+            totp_secret      TEXT
+        )""")
+    return con
+
 def cargar_usuarios() -> dict:
-    if not os.path.exists(DB_FILE):
-        return {}
-    with open(DB_FILE, "r", encoding="utf-8") as f:
-        return json.load(f)
+    with closing(conectar_bd()) as con:
+        filas = con.execute(
+            "SELECT username, password_hash, rol, dos_fa_habilitado, totp_secret FROM usuarios"
+        ).fetchall()
+    return {
+        f[0]: {"username": f[0], "password_hash": f[1], "rol": f[2],
+               "2fa_habilitado": bool(f[3]), "totp_secret": f[4]}
+        for f in filas
+    }
 
 def guardar_usuarios(usuarios: dict):
-    with open(DB_FILE, "w", encoding="utf-8") as f:
-        json.dump(usuarios, f, indent=4)
+    # Consultas parametrizadas (?): los datos nunca se pegan dentro del SQL (evita inyección SQL)
+    with closing(conectar_bd()) as con:
+        with con:  # confirma (commit) los cambios al terminar
+            con.executemany(
+                "INSERT OR REPLACE INTO usuarios VALUES (?, ?, ?, ?, ?)",
+                [(u["username"], u["password_hash"], u["rol"],
+                  int(bool(u.get("2fa_habilitado"))), u.get("totp_secret"))
+                 for u in usuarios.values()]
+            )
 
 def registrar_auditoria(username: str, ip: str, exito: bool, detalle: str):
     registros = []
