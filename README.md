@@ -34,18 +34,6 @@ El proyecto abarca el diseño e implementación de un sistema que combina softwa
 
 ---
 
-## Arquitectura
-~~~
-[Cliente Go] --(1) POST /login usuario+contraseña+TOTP--> [FastAPI :8000]
-     |                                                         |
-     |<------------------- token de sesión (60 min) -----------|
-     |
-     +--(2) socket TCP/TLS :8080 "AUTH <token>"--> [Servidor Go] --(3) GET /auth/validar--> [FastAPI]
-                                                        |
-                          AUTH_OK / AUTH_ERR <----------+ (usuario y rol verificados)
-~~~
-El cliente se autentica primero en FastAPI y solo con un token válido el servidor Go lo admite en el chat. El servidor toma el nombre y el rol del usuario desde FastAPI, no desde el cliente.
-
 ## Requisitos de software
 | Herramienta | Versión | Uso |
 |---|---|---|
@@ -130,7 +118,6 @@ Si se define `HISTORIAL_CLAVE`, la opción 3 del menú guarda `data/historial_<u
 ```powershell
 $env:HISTORIAL_CLAVE="<clave>"; go run .\cmd\descifrar\ data\historial_<usuario>_<fecha>.json.enc
 ```
-La clave nunca se escribe en el código ni se sube al repositorio.
 
 ### Activar TLS en el chat
 ```bash
@@ -141,15 +128,7 @@ TLS_SOCKET=1 TLS_CA_FILE=cert.pem go run ./cmd/client          # cliente
 ```
 Si el servidor está en otra sede, se agrega su IP al `subjectAltName`. Los archivos `.pem` no se suben al repositorio.
 
-## Datos de prueba seguros
-El repositorio no incluye usuarios, contraseñas, tokens ni secretos TOTP. Los usuarios se guardan en la base de datos SQLite `auth-service/usuarios.db` (módulo `sqlite3` de Python, sin instalar nada adicional), con las contraseñas en hash bcrypt y consultas parametrizadas. `usuarios.db` y `auditoria_accesos.json` se generan al ejecutar el servicio y están en `.gitignore`. Si tenían usuarios en el antiguo `usuarios.json`, ejecuten `python migrar_a_sqlite.py` una vez.
-
 ## Pruebas
-```bash
-cd app-go
-go vet ./...      # análisis estático
-go test ./...     # pruebas unitarias de validaciones, historial y cifrado AES
-go test -race ./...
 python probar_concurrencia.py <TOKEN>   # límite de conexiones simultáneas
 ```
 
@@ -168,8 +147,6 @@ Utilizamos **Claude (Anthropic)**, **ChatGPT (OpenAI)** y **Gemini (Google)** co
 - Orientación en la estructura modular del código en Go, el manejo de errores y la concurrencia.
 - Sugerencias de código para el cliente, el historial, las validaciones, la integración con FastAPI y TLS, que revisamos, probamos y adaptamos.
 - Revisión de redacción de la documentación.
-
-Todo el código fue revisado, ejecutado y validado por los integrantes del equipo, quienes entienden y pueden explicar su funcionamiento.
 
 ## Funcionalidades implementadas
 - Comunicación cliente-servidor por TCP, con TLS opcional verificado.
@@ -197,4 +174,3 @@ Darwin Oswaldo Román Aguirre: infraestructura de red, integración de component
 ## Videos
 - Avance 1: https://drive.google.com/file/d/1BgLwMJoLMNJwATurPaoKMaBrOg6PJpEg/view?usp=drivesdk
 - Avance 2: https://youtube.com/watch?v=4O63v6W47ZY&feature=shared
-- Final: (agregar enlace)
