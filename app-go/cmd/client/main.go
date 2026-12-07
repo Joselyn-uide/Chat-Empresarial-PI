@@ -106,13 +106,21 @@ func ejecutar() error {
 			// Consultar el historial de la sesión activa
 			mostrarHistorial(historial)
 		case "3":
-			// Guardar el historial en un JSON con el nombre del usuario y la fecha
+			// Guardar el historial con el nombre del usuario y la fecha.
+			// Si el administrador definió HISTORIAL_CLAVE, se guarda cifrado con AES.
 			ruta := fmt.Sprintf("data/historial_%s_%s.json",
 				usuario.GetNombreUsuario(), time.Now().Format("20060102_150405"))
-			if err := historial.GuardarJSON(ruta); err != nil {
+			if clave := os.Getenv("HISTORIAL_CLAVE"); clave != "" {
+				ruta += ".enc"
+				if err := historial.GuardarCifrado(ruta, clave); err != nil {
+					fmt.Println("No se guardó:", err)
+				} else {
+					fmt.Println("Historial guardado cifrado (AES-256) en", ruta)
+				}
+			} else if err := historial.GuardarJSON(ruta); err != nil {
 				fmt.Println("No se guardó:", err)
 			} else {
-				fmt.Println("Historial guardado en", ruta)
+				fmt.Println("Historial guardado SIN cifrar en", ruta, "(defina HISTORIAL_CLAVE para cifrarlo)")
 			}
 		case "5":
 			// Opción administrativa: el servidor decide si el rol tiene permiso
