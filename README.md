@@ -73,6 +73,7 @@ Chat-Empresarial-PI/
 ├── auth-service/
 │   ├── app/main.py                    → FastAPI: registro, login con bcrypt + TOTP, RBAC, auditoría
 │   ├── crear_admin.py                 → Crea el primer Administrador (solo desde el servidor)
+│   ├── migrar_a_sqlite.py             → Pasa los usuarios del antiguo usuarios.json a usuarios.db
 │   ├── totp_helper.py                 → Genera el código TOTP de prueba a partir del secreto
 │   ├── tests/                         → Scripts de pruebas de seguridad
 │   └── requirements.txt
@@ -109,7 +110,7 @@ Chat-Empresarial-PI/
 5. Menú del cliente:
    - `1` Enviar mensaje
    - `2` Ver el historial de la sesión
-   - `3` Guardar el historial en JSON (carpeta `data/`)
+   - `3` Guardar el historial en la carpeta `data/` (cifrado con AES-256 si está definida `HISTORIAL_CLAVE`)
    - `4` Salir (envía `SALIR`)
    - `5` Ver usuarios conectados (solo rol Administrador)
 
@@ -122,6 +123,14 @@ Chat-Empresarial-PI/
 | `TLS_SOCKET` | Cliente Go | (vacío) | `1` para conectarse al chat por TLS |
 | `TLS_CA_FILE` | Cliente y servidor Go | (vacío) | Certificado de confianza para verificar el TLS |
 | `TLS_SKIP_VERIFY` | Cliente y servidor Go | (vacío) | `1` omite la verificación del certificado (solo pruebas) |
+| `HISTORIAL_CLAVE` | Cliente Go y `cmd/descifrar` | (vacío) | Clave (mínimo 12 caracteres) para cifrar el historial con AES-256-GCM |
+
+### Historial cifrado
+Si se define `HISTORIAL_CLAVE`, la opción 3 del menú guarda `data/historial_<usuario>_<fecha>.json.enc` cifrado. Solo quien tenga la clave (el administrador) puede recuperarlo:
+```powershell
+$env:HISTORIAL_CLAVE="<clave>"; go run .\cmd\descifrar\ data\historial_<usuario>_<fecha>.json.enc
+```
+La clave nunca se escribe en el código ni se sube al repositorio.
 
 ### Activar TLS en el chat
 ```bash
@@ -133,13 +142,13 @@ TLS_SOCKET=1 TLS_CA_FILE=cert.pem go run ./cmd/client          # cliente
 Si el servidor está en otra sede, se agrega su IP al `subjectAltName`. Los archivos `.pem` no se suben al repositorio.
 
 ## Datos de prueba seguros
-El repositorio no incluye usuarios, contraseñas, tokens ni secretos TOTP. `usuarios.json` y `auditoria_accesos.json` se generan al ejecutar el servicio y están en `.gitignore`.
+El repositorio no incluye usuarios, contraseñas, tokens ni secretos TOTP. Los usuarios se guardan en la base de datos SQLite `auth-service/usuarios.db` (módulo `sqlite3` de Python, sin instalar nada adicional), con las contraseñas en hash bcrypt y consultas parametrizadas. `usuarios.db` y `auditoria_accesos.json` se generan al ejecutar el servicio y están en `.gitignore`. Si tenían usuarios en el antiguo `usuarios.json`, ejecuten `python migrar_a_sqlite.py` una vez.
 
 ## Pruebas
 ```bash
 cd app-go
 go vet ./...      # análisis estático
-go test ./...     # pruebas unitarias de validaciones e historial
+go test ./...     # pruebas unitarias de validaciones, historial y cifrado AES
 go test -race ./...
 python probar_concurrencia.py <TOKEN>   # límite de conexiones simultáneas
 ```
@@ -170,13 +179,12 @@ Todo el código fue revisado, ejecutado y validado por los integrantes del equip
 - Varios usuarios simultáneos, con límite de conexiones concurrentes en el servidor.
 - Envío y recepción de mensajes en tiempo real; el servidor identifica al remitente.
 - Validación de mensajes en el cliente y en el servidor.
-- Historial de la sesión en memoria con exportación e importación JSON.
+- Historial de la sesión en memoria con exportación e importación JSON, y opción de guardarlo cifrado con AES-256-GCM.
 - Registro de auditoría de inicios de sesión.
 
 ## Limitaciones conocidas
 - Las sesiones de FastAPI se guardan en memoria: si el servicio se reinicia, los usuarios deben volver a iniciar sesión.
-- Los usuarios se guardan en un archivo JSON y no en una base de datos.
-- El historial del chat no se guarda de forma automática ni cifrada (AES planificado como trabajo futuro).
+- El historial no se guarda de forma automática: el usuario lo exporta con la opción 3. La clave AES se deriva con SHA-256 de un texto, sin un gestor de claves.
 - FastAPI se ejecuta por HTTP en el entorno de pruebas; para HTTPS se debe iniciar Uvicorn con `--ssl-certfile` y `--ssl-keyfile`.
 
 ## Autores y contribuciones
