@@ -18,6 +18,13 @@ type ResultadoLogin struct {
 	Token    string `json:"token"`
 }
 
+// Errores propios para que quien llame pueda reaccionar con errors.Is
+// (por ejemplo, la interfaz gráfica muestra la pantalla de bloqueo con el 429).
+var (
+	ErrDemasiadosIntentos = errors.New("demasiados intentos de inicio de sesión (HTTP 429)")
+	ErrAuthNoDisponible   = errors.New("el servicio de autenticación no responde")
+)
+
 type errorAPI struct {
 	Detail string `json:"detail"`
 }
@@ -46,12 +53,15 @@ func AutenticarFastAPI(baseURL, username, password, totpCode string) (*Resultado
 	clienteHTTP := NuevoClienteHTTP(baseURL, 5*time.Second)
 	resp, err := clienteHTTP.Post(baseURL+"/login", "application/json", bytes.NewBuffer(cuerpo))
 	if err != nil {
-		return nil, fmt.Errorf("no se pudo contactar al servicio de autenticación (%s): %w", baseURL, err)
+		return nil, fmt.Errorf("%w (%s): %v", ErrAuthNoDisponible, baseURL, err)
 	}
 	defer resp.Body.Close()
 
 	bodyBytes, _ := io.ReadAll(resp.Body)
 
+	if resp.StatusCode == http.StatusTooManyRequests {
+		return nil, ErrDemasiadosIntentos
+	}
 	if resp.StatusCode != http.StatusOK {
 		var detalle errorAPI
 		_ = json.Unmarshal(bodyBytes, &detalle)

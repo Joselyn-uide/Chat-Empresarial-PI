@@ -108,24 +108,49 @@ func ejecutar() error {
 		case "3":
 			// Guardar el historial con el nombre del usuario y la fecha.
 			// Si el administrador definió HISTORIAL_CLAVE, se guarda cifrado con AES.
-			ruta := fmt.Sprintf("data/historial_%s_%s.json",
-				usuario.GetNombreUsuario(), time.Now().Format("20060102_150405"))
-			if clave := os.Getenv("HISTORIAL_CLAVE"); clave != "" {
-				ruta += ".enc"
-				if err := historial.GuardarCifrado(ruta, clave); err != nil {
-					fmt.Println("No se guardó:", err)
-				} else {
-					fmt.Println("Historial guardado cifrado (AES-256) en", ruta)
-				}
-			} else if err := historial.GuardarJSON(ruta); err != nil {
+			ruta, cifrado, err := storage.GuardarSesion(historial, usuario.GetNombreUsuario())
+			switch {
+			case err != nil:
 				fmt.Println("No se guardó:", err)
-			} else {
+			case cifrado:
+				fmt.Println("Historial guardado cifrado (AES-256) en", ruta)
+			default:
 				fmt.Println("Historial guardado SIN cifrar en", ruta, "(defina HISTORIAL_CLAVE para cifrarlo)")
 			}
 		case "5":
 			// Opción administrativa: el servidor decide si el rol tiene permiso
 			if err := cliente.ConsultarConectados(); err != nil {
 				fmt.Println("No se pudo consultar:", err)
+			}
+		case "6":
+			// Mensaje privado: solo le llega al usuario indicado
+			destino := leer(teclado, "Para (usuario): ", "")
+			if err := cliente.EnviarPrivado(destino, leer(teclado, "Mensaje privado: ", "")); err != nil {
+				fmt.Println("No se envió:", err)
+			}
+		case "7":
+			// Canales: mostramos la lista y, si escribe un nombre, cambiamos de canal
+			if err := cliente.ListarCanales(); err != nil {
+				fmt.Println("No se pudo consultar:", err)
+				break
+			}
+			time.Sleep(300 * time.Millisecond) // esperamos que llegue la lista antes de preguntar
+			if canal := leer(teclado, "Canal al que quieres entrar (Enter para quedarte): ", ""); canal != "" {
+				if err := cliente.CambiarCanal(canal); err != nil {
+					fmt.Println("No se pudo cambiar:", err)
+				}
+			}
+		case "8":
+			if err := cliente.VerPanelSeguridad(); err != nil {
+				fmt.Println("No se pudo consultar:", err)
+			}
+		case "9":
+			if err := cliente.Expulsar(leer(teclado, "Usuario a expulsar: ", "")); err != nil {
+				fmt.Println("No se envió:", err)
+			}
+		case "10":
+			if err := cliente.EnviarAnuncio(leer(teclado, "Anuncio para todos: ", "")); err != nil {
+				fmt.Println("No se envió:", err)
 			}
 		case "4", handlers.ComandoSalir:
 			// Salir: enviamos SALIR al servidor y cerramos el socket de forma ordenada
@@ -137,7 +162,7 @@ func ejecutar() error {
 		case "":
 			// Si el usuario solo presiona Enter, volvemos a mostrar el menú
 		default:
-			fmt.Println("Opción no válida. Elige un número del 1 al 5.")
+			fmt.Println("Opción no válida. Elige un número del 1 al 10.")
 		}
 	}
 }
@@ -145,11 +170,16 @@ func ejecutar() error {
 // mostrarMenu imprime las opciones disponibles para el usuario.
 func mostrarMenu() {
 	fmt.Println("\n------------- MENÚ -------------")
-	fmt.Println("1. Enviar mensaje")
+	fmt.Println("1. Enviar mensaje (al canal actual)")
 	fmt.Println("2. Ver historial de la sesión")
 	fmt.Println("3. Guardar historial en JSON")
 	fmt.Println("4. Salir (SALIR)")
 	fmt.Println("5. Ver usuarios conectados (solo Administrador)")
+	fmt.Println("6. Enviar mensaje privado")
+	fmt.Println("7. Ver canales / cambiar de canal")
+	fmt.Println("8. Panel de seguridad (solo Administrador)")
+	fmt.Println("9. Expulsar usuario (solo Administrador)")
+	fmt.Println("10. Enviar anuncio a todos (solo Administrador)")
 }
 
 // mostrarHistorial recorre los mensajes guardados y los muestra con su hora y remitente.

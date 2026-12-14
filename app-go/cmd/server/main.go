@@ -9,28 +9,27 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"sort"
 	"strings"
-	"sync"
 	"time"
 
+	"chat-empresarial/internal/chat"
 	"chat-empresarial/internal/services"
 )
 
 const MaxConexionesSimultaneas = 3 // Límite configurable (ej. 3 para pruebas, 50 en producción)
 
-// Comando del chat que solo puede usar el rol Administrador (control de autorización en Go).
+// Umbral del monitor: si una misma IP acumula 3 conexiones rechazadas en 2 minutos, avisamos a los administradores.
 const (
-	ComandoConectados = "/conectados"
-	RolAdministrador  = "Administrador"
+	UmbralRechazos  = 3
+	VentanaRechazos = 2 * time.Minute
 )
 
-// Guardamos las conexiones de todos los clientes conectados para poder
-// reenviarles los mensajes (broadcast). Usamos un mutex porque cada cliente
-// se atiende en su propia goroutine y todas usan este mapa al mismo tiempo.
+// La sala guarda a los usuarios conectados y los canales; el procesador ejecuta
+// los comandos. Los dos viven en el paquete internal/chat.
 var (
-	clientes      = make(map[net.Conn]string) //conexion -> nombreUsuario
-	clientesMu    sync.Mutex
+	sala          = chat.NewSala(chat.CanalesIniciales())
+	monitor       = chat.NewMonitorIntentos(UmbralRechazos, VentanaRechazos)
+	procesador    *chat.Procesador
 	semaforoConex = make(chan struct{}, MaxConexionesSimultaneas)
 )
 
@@ -38,6 +37,14 @@ type validacionTokenResp struct {
 	Valido   bool   `json:"valido"`
 	Username string `json:"username"`
 	Rol      string `json:"rol"`
+}
+
+// urlAutenticacion devuelve la dirección de FastAPI (AUTH_SERVICE_URL o la local por defecto).
+func urlAutenticacion() string {
+	if u := strings.TrimSpace(os.Getenv("AUTH_SERVICE_URL")); u != "" {
+		return u
+	}
+	return "http://127.0.0.1:8000"
 }
 
 func main() {
@@ -81,6 +88,11 @@ func main() {
 	}
 	defer servidor.Close()
 
+	// El panel de seguridad consulta la auditoría de FastAPI con el token del administrador
+	procesador = chat.NewProcesador(sala, monitor, func(token string) ([]services.RegistroAuditoria, error) {
+		return services.ConsultarAuditoria(urlAutenticacion(), token)
+	}, MaxConexionesSimultaneas)
+
 	estadoCifrado := "TCP plano"
 	if modoTLS {
 		estadoCifrado = "TLS (cifrado)"
@@ -89,6 +101,7 @@ func main() {
 	fmt.Println("========================================")
 	fmt.Println(" Servidor de Chat Empresarial Iniciado")
 	fmt.Printf(" Puerto: %s | Transporte: %s | Límite concurrencia: %d\n", puerto, estadoCifrado, MaxConexionesSimultaneas)
+	fmt.Println(" Canales: #general, #sede-a, #sede-b, #admin")
 	fmt.Println("========================================")
 
 	// Ciclo infinito para aceptar múltiples conexiones de clientes de forma concurrente
@@ -143,45 +156,13 @@ func validarTokenConFastAPI(authBaseURL, token string) (*validacionTokenResp, er
 	return &datos, nil
 }
 
-// agregarCliente registra una nueva conexión en la lista de clientes.
-func agregarCliente(conexion net.Conn, username string) {
-	clientesMu.Lock()
-	defer clientesMu.Unlock()
-	clientes[conexion] = username
-}
-
-// quitarCliente elimina una conexión de la lista cuando el cliente se va.
-func quitarCliente(conexion net.Conn) {
-	clientesMu.Lock()
-	defer clientesMu.Unlock()
-	delete(clientes, conexion)
-}
-
-// listarConectados devuelve los nombres de los usuarios conectados, ordenados.
-func listarConectados() string {
-	clientesMu.Lock()
-	defer clientesMu.Unlock()
-	nombres := make([]string, 0, len(clientes))
-	for _, nombre := range clientes {
-		nombres = append(nombres, nombre)
-	}
-	sort.Strings(nombres)
-	return strings.Join(nombres, ", ")
-}
-
-// difundir envía un mensaje a todos los clientes conectados, excepto al remitente.
-// Si falla el envío a uno de ellos, lo informamos y seguimos con los demás.
-func difundir(remitente net.Conn, mensaje string) {
-	clientesMu.Lock()
-	defer clientesMu.Unlock()
-	for conexion := range clientes {
-		if conexion == remitente {
-			continue
-		}
-		if _, err := conexion.Write([]byte(mensaje + "\n")); err != nil {
-			fmt.Println("No se pudo enviar el mensaje a", conexion.RemoteAddr(), ":", err)
-		}
-	}
+// rechazar cierra una conexión que no pasó la autenticación y la anota en el monitor.
+func rechazar(conexion net.Conn, respuesta, motivo string) {
+	direccion := conexion.RemoteAddr().String()
+	fmt.Printf("Conexión rechazada desde %s (%s): %s\n", direccion, chat.UbicarIP(direccion), motivo)
+	_, _ = conexion.Write([]byte(respuesta + "\n"))
+	_ = conexion.Close()
+	procesador.RegistrarRechazo(direccion, motivo)
 }
 
 // manejarCliente gestiona la comunicación individual con cada cliente conectado
@@ -194,48 +175,47 @@ func manejarCliente(conexion net.Conn) {
 	lineaAuth, err := lector.ReadString('\n')
 	_ = conexion.SetReadDeadline(time.Time{})
 	if err != nil {
-		fmt.Printf("Conexión rechazada desde %s: no envió credencial de sesión (%v)\n", direccionCliente, err)
-		_, _ = conexion.Write([]byte("AUTH_ERR: falta credencial de sesión\n"))
-		_ = conexion.Close()
+		rechazar(conexion, "AUTH_ERR: falta credencial de sesión", fmt.Sprintf("no envió credencial de sesión (%v)", err))
 		return
 	}
 
 	partes := strings.Fields(strings.TrimSpace(lineaAuth))
 	if len(partes) != 2 || partes[0] != "AUTH" {
-		fmt.Printf("Conexión rechazada desde %s: formato de autenticación inválido\n", direccionCliente)
-		_, _ = conexion.Write([]byte("AUTH_ERR: formato de autenticación inválido\n"))
-		_ = conexion.Close()
+		rechazar(conexion, "AUTH_ERR: formato de autenticación inválido", "formato de autenticación inválido")
 		return
 	}
 
-	authURL := strings.TrimSpace(os.Getenv("AUTH_SERVICE_URL"))
-	if authURL == "" {
-		authURL = "http://127.0.0.1:8000"
-	}
-	sesionValidada, err := validarTokenConFastAPI(authURL, partes[1])
+	validada, err := validarTokenConFastAPI(urlAutenticacion(), partes[1])
 	if err != nil {
-		fmt.Printf("Conexión rechazada desde %s: %v\n", direccionCliente, err)
-		_, _ = conexion.Write([]byte("AUTH_ERR: token inválido o expirado\n"))
-		_ = conexion.Close()
+		rechazar(conexion, "AUTH_ERR: token inválido o expirado", err.Error())
 		return
 	}
 
-	//2. Cliente autenticado: registrar en el mapa y habilitar la sala de chat
-	agregarCliente(conexion, sesionValidada.Username)
+	// 2. Cliente autenticado: creamos su sesión (con su sede y VLAN) y lo agregamos a la sala
+	sesion, err := chat.NewSesion(conexion, validada.Username, validada.Rol, partes[1])
+	if err != nil {
+		rechazar(conexion, "AUTH_ERR: sesión inválida", err.Error())
+		return
+	}
+	sala.Agregar(sesion)
 	defer func() {
-		quitarCliente(conexion)
-		_ = conexion.Close()
-		difundir(conexion, fmt.Sprintf("*** %s salió del chat ***", sesionValidada.Username))
+		// Si un administrador ya lo expulsó, Quitar devuelve false y no repetimos el aviso
+		if sala.Quitar(sesion) {
+			sala.DifundirTodos(sesion, fmt.Sprintf("*** %s salió del chat ***", sesion.Etiqueta()))
+		}
+		_ = sesion.Cerrar()
 	}()
 
-	fmt.Printf("Usuario autenticado '%s' (rol: %s) conectado desde %s (%d/%d)\n",
-		sesionValidada.Username, sesionValidada.Rol, direccionCliente, len(semaforoConex), MaxConexionesSimultaneas)
+	fmt.Printf("Usuario autenticado '%s' (rol: %s) conectado desde %s [%s] (%d/%d)\n",
+		sesion.GetUsuario(), sesion.GetRol(), direccionCliente, sesion.GetUbicacion(), len(semaforoConex), MaxConexionesSimultaneas)
 
-	_, _ = conexion.Write([]byte("AUTH_OK: ¡Conectado exitosamente al Servidor de Chat Empresarial!\n"))
-	difundir(conexion, fmt.Sprintf("*** %s se unió al chat ***", sesionValidada.Username))
+	_ = sesion.Enviar("AUTH_OK: ¡Conectado exitosamente al Servidor de Chat Empresarial!")
+	_ = sesion.Enviar(fmt.Sprintf("INFO: te conectaste desde %s y estás en #%s. Escribe /ayuda para ver los comandos.",
+		sesion.GetUbicacion(), sesion.GetCanal()))
+	sala.DifundirTodos(sesion, fmt.Sprintf("*** %s se unió al chat ***", sesion.Etiqueta()))
 
 	for {
-		//Lee lo que escribe el cliente linea por linea
+		// Lee lo que escribe el cliente línea por línea
 		mensaje, err := lector.ReadString('\n')
 		if err != nil {
 			fmt.Println("Cliente desconectado:", direccionCliente)
@@ -248,32 +228,19 @@ func manejarCliente(conexion net.Conn) {
 		}
 		if mensajeLimpio == "SALIR" {
 			fmt.Println("El cliente", direccionCliente, "solicitó salir del chat.")
-			_, _ = conexion.Write([]byte("Conexión cerrada. ¡Hasta luego!\n"))
+			_ = sesion.Enviar("Conexión cerrada. ¡Hasta luego!")
 			break
 		}
 
-		// Autorización: el comando /conectados es exclusivo del rol Administrador
-		if mensajeLimpio == ComandoConectados {
-			if sesionValidada.Rol != RolAdministrador {
-				fmt.Printf("Acceso denegado: '%s' (rol %s) intentó usar %s\n", sesionValidada.Username, sesionValidada.Rol, ComandoConectados)
-				_, _ = conexion.Write([]byte("ACCESO_DENEGADO: el comando /conectados es exclusivo del rol Administrador\n"))
-				continue
-			}
-			_, _ = conexion.Write([]byte("Usuarios conectados: " + listarConectados() + "\n"))
+		// Los comandos (/privado, /canal, /seguridad...) los resuelve el procesador,
+		// que revisa el rol antes de ejecutar los que son solo para administradores.
+		if comando, esComando := chat.ParsearComando(mensajeLimpio); esComando {
+			procesador.Ejecutar(sesion, comando)
 			continue
 		}
 
-		// Validamos también en el servidor, porque un cliente modificado podría saltarse la validación local
-		texto, err := services.ValidarMensaje(mensajeLimpio)
-		if err != nil {
-			_, _ = conexion.Write([]byte("ERROR: mensaje rechazado: " + err.Error() + "\n"))
-			continue
-		}
-
-		// El remitente lo pone el servidor con el usuario validado por FastAPI, no el cliente
-		linea := fmt.Sprintf("[%s] %s", sesionValidada.Username, texto)
-		fmt.Printf("Mensaje recibido de %s: %s\n", direccionCliente, linea)
-		_, _ = conexion.Write([]byte("Servidor recibido -> " + texto + "\n"))
-		difundir(conexion, linea)
+		// Mensaje normal: va al canal en el que está el usuario. El remitente
+		// lo pone el servidor con el usuario validado por FastAPI, no el cliente.
+		procesador.Mensaje(sesion, mensajeLimpio)
 	}
 }

@@ -290,7 +290,9 @@ def p_chat_mensaje(args, reg):
         datos = (texto + "\n").encode()
         t0 = time.perf_counter()
         emisor.sendall(datos)
-        t_ack, _ = le.esperar(lambda l: l.startswith("Servidor recibido") and l.endswith(texto), args.timeout)
+        # El servidor nuevo agrega el destino al final: "Servidor recibido -> TEXTO (#general)".
+        # Comparamos el comienzo de la línea para que sirva con las dos versiones del servidor.
+        t_ack, _ = le.esperar(lambda l: l.startswith("Servidor recibido -> " + texto), args.timeout)
         t_ent, _ = lr.esperar(lambda l: l.endswith("] " + texto), args.timeout)
         for esc, t in (("mensaje_confirmacion", t_ack), ("mensaje_entrega", t_ent)):
             if t is None:
