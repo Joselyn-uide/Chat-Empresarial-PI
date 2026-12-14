@@ -39,6 +39,7 @@ var (
 type ClienteChat struct {
 	usuario   *models.Usuario
 	conexion  net.Conn
+	lector    *bufio.Reader // lo guardamos para no perder líneas que ya llegaron junto con AUTH_OK
 	historial *storage.Historial
 }
 
@@ -102,7 +103,17 @@ func (c *ClienteChat) Conectar(ip, puerto string) error {
 	}
 
 	c.conexion = conexion
+	c.lector = lector
 	return nil
+}
+
+// DireccionLocal devuelve la IP y el puerto de este equipo en la conexión
+// (por ejemplo 10.10.10.150:52344). Si no estamos conectados, devuelve "".
+func (c *ClienteChat) DireccionLocal() string {
+	if c.conexion == nil {
+		return ""
+	}
+	return c.conexion.LocalAddr().String()
 }
 
 // EnviarMensaje valida el texto usando el constructor NewMensaje del modelo,
@@ -143,7 +154,12 @@ func (c *ClienteChat) Escuchar(mostrar func(*models.Mensaje), fin chan<- error) 
 		return
 	}
 
-	lector := bufio.NewReader(c.conexion)
+	// Reutilizamos el lector de Conectar: si el servidor mandó el mensaje INFO
+	// pegado a AUTH_OK, ya está guardado ahí y no queremos perderlo.
+	lector := c.lector
+	if lector == nil {
+		lector = bufio.NewReader(c.conexion)
+	}
 	for {
 		linea, err := lector.ReadString('\n')
 		if err != nil {
@@ -169,18 +185,91 @@ func (c *ClienteChat) Escuchar(mostrar func(*models.Mensaje), fin chan<- error) 
 	}
 }
 
-// ComandoConectados pide al servidor la lista de usuarios conectados (solo Administrador).
-const ComandoConectados = "/conectados"
+// Comandos que el cliente le envía al servidor. El servidor decide si el rol tiene permiso.
+const (
+	ComandoConectados = "/conectados"
+	ComandoSeguridad  = "/seguridad"
+	ComandoExpulsar   = "/expulsar"
+	ComandoAnuncio    = "/anuncio"
+	ComandoPrivado    = "/privado"
+	ComandoCanal      = "/canal"
+	ComandoCanales    = "/canales"
+)
 
-// ConsultarConectados envía el comando administrativo. La respuesta llega por Escuchar().
-func (c *ClienteChat) ConsultarConectados() error {
+// enviarComando es el método privado que reutilizan todas las opciones del menú
+// que mandan un comando: así el envío y el manejo de errores están en un solo lugar.
+func (c *ClienteChat) enviarComando(comando string) error {
 	if c.conexion == nil {
 		return ErrNoConectado
 	}
-	if _, err := c.conexion.Write([]byte(ComandoConectados + "\n")); err != nil {
+	if _, err := c.conexion.Write([]byte(comando + "\n")); err != nil {
 		return fmt.Errorf("error al enviar el comando: %w", err)
 	}
 	return nil
+}
+
+// ConsultarConectados pide la lista de usuarios conectados (solo Administrador).
+// La respuesta llega por Escuchar(), igual que en los demás comandos.
+func (c *ClienteChat) ConsultarConectados() error {
+	return c.enviarComando(ComandoConectados)
+}
+
+// VerPanelSeguridad pide el panel de seguridad (solo Administrador).
+func (c *ClienteChat) VerPanelSeguridad() error {
+	return c.enviarComando(ComandoSeguridad)
+}
+
+// ListarCanales pide la lista de canales y en cuáles podemos entrar.
+func (c *ClienteChat) ListarCanales() error {
+	return c.enviarComando(ComandoCanales)
+}
+
+// CambiarCanal pide al servidor pasar a otro canal (por ejemplo "sede-a").
+func (c *ClienteChat) CambiarCanal(canal string) error {
+	canal = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(canal), "#"))
+	if canal == "" {
+		return errors.New("debes escribir el nombre del canal")
+	}
+	return c.enviarComando(ComandoCanal + " " + canal)
+}
+
+// EnviarPrivado manda un mensaje solo a un usuario. Validamos el usuario y el
+// texto antes de enviarlo, igual que en EnviarMensaje, y lo guardamos en el historial.
+func (c *ClienteChat) EnviarPrivado(destinatario, texto string) error {
+	destinatario, err := services.ValidarUsuario(destinatario)
+	if err != nil {
+		return err
+	}
+	texto, err = services.ValidarMensaje(texto)
+	if err != nil {
+		return err
+	}
+	mensaje, err := models.NewMensaje(c.usuario.GetNombreUsuario(), "(privado a "+destinatario+") "+texto)
+	if err != nil {
+		return err
+	}
+	if err := c.enviarComando(ComandoPrivado + " " + destinatario + " " + texto); err != nil {
+		return err
+	}
+	return c.historial.Agregar(mensaje)
+}
+
+// Expulsar pide sacar a un usuario del chat (solo Administrador).
+func (c *ClienteChat) Expulsar(usuario string) error {
+	usuario, err := services.ValidarUsuario(usuario)
+	if err != nil {
+		return err
+	}
+	return c.enviarComando(ComandoExpulsar + " " + usuario)
+}
+
+// EnviarAnuncio manda un aviso a todos los conectados (solo Administrador).
+func (c *ClienteChat) EnviarAnuncio(texto string) error {
+	texto, err := services.ValidarMensaje(texto)
+	if err != nil {
+		return err
+	}
+	return c.enviarComando(ComandoAnuncio + " " + texto)
 }
 
 // Desconectar envía el comando SALIR al servidor y cierra el socket de forma ordenada.
@@ -199,6 +288,7 @@ func (c *ClienteChat) Desconectar() error {
 
 	err := c.conexion.Close()
 	c.conexion = nil
+	c.lector = nil
 	if err != nil && !errors.Is(err, net.ErrClosed) {
 		return fmt.Errorf("error al cerrar la conexión: %w", err)
 	}

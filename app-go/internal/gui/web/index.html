@@ -1,0 +1,1092 @@
+<!doctype html>
+<html lang="es" data-tema="claro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JJD Chat</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%238E24C9%22/%3E%3Ctext x=%2232%22 y=%2242%22 font-family=%22Arial%22 font-weight=%22700%22 font-size=%2224%22 text-anchor=%22middle%22 fill=%22white%22%3EJJD%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Space+Grotesk:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+/* ===== Colores (los mismos del diseño JJD) ===== */
+:root{--morado:#8E24C9;--lila:#C45BF0;--acento:#B23CE6;--negro:#0B0B0F}
+[data-tema="claro"]{--bg:#F6F5F8;--puro:#FFFFFF;--panel:#FFFFFF;--panel2:#F1EEF5;--borde:#E2DDE8;--texto:#141218;--suave:#5E586A;--acc-texto:#7A1BB0;--acc-suave:#F1E3FA;--otro:#FFFFFF;--marca:.05;
+--al-bg:#F3E8FA;--al-borde:#8E24C9;--al-texto:#4A0E6E;--al-icono:#8E24C9;
+--lp-bg:#8E24C9;--lp-texto:#FFFFFF;--lp-j:#EDC2FF;--lp-acc:#EDC2FF;--lp-gris:#5A1585;--lp-anillo:rgba(255,255,255,.35);--lp-suave:#F3E8FA;--lp-pk1:rgba(255,255,255,.28);--lp-pk2:rgba(255,255,255,.45);--lp-off:rgba(255,255,255,.25);
+--logo-bg:#8E24C9;--logo-j:#EDC2FF;--logo-sq:#EDC2FF;--enlace:#7A1BB0}
+[data-tema="oscuro"]{--bg:#0B0B0F;--puro:#0B0B0F;--panel:#131318;--panel2:#1C1C24;--borde:#2A2A35;--texto:#F4F2F7;--suave:#A7A1B3;--acc-texto:#D48CF5;--acc-suave:rgba(178,60,230,.16);--otro:#1C1C24;--marca:.06;
+--al-bg:#1A1024;--al-borde:#C45BF0;--al-texto:#EBD5FA;--al-icono:#C45BF0;
+--lp-bg:#0B0B0F;--lp-texto:#F4F2F7;--lp-j:#C45BF0;--lp-acc:#B23CE6;--lp-gris:#5B5B66;--lp-anillo:rgba(178,60,230,.35);--lp-suave:#A7A1B3;--lp-pk1:#2A2A35;--lp-pk2:#3A3A46;--lp-off:#2A2A35;
+--logo-bg:#0B0B0F;--logo-j:#C45BF0;--logo-sq:#B23CE6;--enlace:#D48CF5}
+
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:Inter,system-ui,"Segoe UI",sans-serif;font-size:14px;background:var(--puro);color:var(--texto)}
+button,input,textarea,select{font:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--acento);outline-offset:2px}
+a{color:var(--enlace)}
+.titulo{font-family:"Space Grotesk",Inter,sans-serif}
+[hidden]{display:none!important}
+.oculto{position:absolute;left:-9999px}
+
+/* ===== Animaciones ===== */
+@keyframes nx-in{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+.nx-in{animation:nx-in .35s ease-out both}
+@keyframes nx-pulse{0%{box-shadow:0 0 0 0 rgba(178,60,230,.65)}100%{box-shadow:0 0 0 9px rgba(178,60,230,0)}}
+.nx-pulse{animation:nx-pulse 1.6s ease-out infinite}
+@keyframes nx-glow{0%,100%{text-shadow:0 0 0 rgba(196,91,240,0)}50%{text-shadow:0 0 12px rgba(196,91,240,.95)}}
+.nx-glow{animation:nx-glow 2.6s ease-in-out infinite}
+@keyframes nx-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes nx-spin{to{transform:rotate(360deg)}}
+.nx-spin{animation:nx-spin 1s linear infinite}
+@keyframes al-glow{0%,100%{box-shadow:0 0 0 0 rgba(196,91,240,0)}50%{box-shadow:0 0 0 5px rgba(196,91,240,.28)}}
+.al-glow{animation:al-glow 2s ease-in-out infinite}
+@keyframes bell-ring{0%,100%{transform:rotate(0)}8%{transform:rotate(22deg)}16%{transform:rotate(-20deg)}24%{transform:rotate(16deg)}32%{transform:rotate(-14deg)}40%{transform:rotate(9deg)}48%{transform:rotate(-6deg)}56%{transform:rotate(3deg)}64%{transform:rotate(0)}}
+.bell-ring{animation:bell-ring 1.3s ease-in-out infinite;transform-origin:50% 3px}
+.bell-ring-3{animation:bell-ring 1.3s ease-in-out 3;transform-origin:50% 3px}
+@keyframes bell-wave{0%{transform:scale(1);opacity:.85}100%{transform:scale(1.8);opacity:0}}
+.bell-wave{animation:bell-wave 1.4s ease-out infinite}
+@keyframes ban-in{0%{opacity:0;transform:translateY(-22px) scale(.94)}60%{opacity:1;transform:translateY(4px) scale(1.02)}100%{opacity:1;transform:none}}
+.ban-in{animation:ban-in .6s cubic-bezier(.2,.8,.2,1) both}
+@keyframes al-shake{0%,62%,100%{transform:translateX(0) rotate(0)}8%,24%,40%{transform:translateX(-3px) rotate(-9deg)}16%,32%,48%{transform:translateX(3px) rotate(9deg)}}
+.al-shake{animation:al-shake 1.1s ease-in-out infinite}
+.al-shake-3{animation:al-shake 1.1s ease-in-out 3}
+@keyframes al-strobe{0%,100%{box-shadow:0 20px 44px rgba(11,11,15,.4),0 0 0 0 rgba(196,91,240,.6)}50%{box-shadow:0 20px 44px rgba(11,11,15,.55),0 0 0 9px rgba(196,91,240,0)}}
+.al-banner{animation:ban-in .6s cubic-bezier(.2,.8,.2,1) both,al-strobe 1.2s ease-out .6s infinite}
+@keyframes ann-shine{0%{background-position:150% 0}100%{background-position:-150% 0}}
+.ann-shine{animation:ann-shine 2.2s linear infinite}
+@keyframes barra{from{width:100%}to{width:0}}
+@keyframes badge-pop{0%{transform:scale(0)}60%{transform:scale(1.35)}100%{transform:scale(1)}}
+.badge-pop{animation:badge-pop .45s ease-out both}
+@keyframes card-up{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+.card-up{animation:card-up .45s cubic-bezier(.2,.8,.2,1) both}
+@keyframes al-flash{0%,100%{transform:none}20%{transform:scale(1.03)}40%{transform:none}60%{transform:scale(1.02)}}
+.al-flash{animation:al-flash 1.2s ease-in-out 2,al-glow 2s ease-in-out infinite}
+@keyframes nx-dot{0%,80%,100%{transform:translateY(0);opacity:.35}40%{transform:translateY(-5px);opacity:1}}
+/* logo grande */
+@keyframes lg-drop{0%{transform:translateY(-140px);opacity:0}60%{transform:translateY(8px);opacity:1}80%{transform:translateY(-3px)}100%{transform:none;opacity:1}}
+@keyframes lg-flt{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+.lg-drop{display:block;animation:lg-drop .8s cubic-bezier(.2,.8,.2,1) both,lg-flt 3.4s ease-in-out 1.2s infinite}
+.lg-d2{animation-delay:.15s,1.4s}.lg-d3{animation-delay:.3s,1.6s}
+@keyframes lg-rise{from{opacity:0;transform:translateY(60px)}to{opacity:1;transform:none}}
+.lg-rise{display:inline-block;animation:lg-rise .7s cubic-bezier(.2,.8,.2,1) .35s both}
+.lg-r2{animation-delay:.47s}.lg-r3{animation-delay:.59s}
+@keyframes lg-glow2{0%,100%{text-shadow:0 0 0 rgba(196,91,240,0)}50%{text-shadow:0 0 34px rgba(196,91,240,.9)}}
+.lg-glow2{animation:lg-rise .7s cubic-bezier(.2,.8,.2,1) .47s both,lg-glow2 2.8s ease-in-out 1.4s infinite}
+@keyframes lg-track{from{letter-spacing:46px;opacity:0}to{letter-spacing:16px;opacity:1}}
+.lg-track{animation:lg-track 1.1s ease-out .9s both}
+@keyframes lg-bar{0%{transform:scaleX(0);transform-origin:left}50%{transform:scaleX(1);transform-origin:left}51%{transform-origin:right}100%{transform:scaleX(0);transform-origin:right}}
+.lg-bar{animation:lg-bar 3.4s ease-in-out 1.6s infinite;transform:scaleX(0)}
+@keyframes lg-ring{0%{transform:scale(.4);opacity:0}30%{opacity:1}100%{transform:scale(1.5);opacity:0}}
+.lg-ring{animation:lg-ring 4.5s ease-out infinite}.lg-ring2{animation-delay:2.25s}
+@keyframes lg-pk{0%{transform:translateY(0);opacity:0}15%{opacity:.9}100%{transform:translateY(-760px);opacity:0}}
+.lg-pk{position:absolute;bottom:-20px;animation:lg-pk linear infinite}
+@keyframes lg-fill{from{width:0}to{width:100%}}
+@keyframes lock-shake{0%,100%{transform:rotate(0)}20%{transform:rotate(-12deg)}40%{transform:rotate(10deg)}60%{transform:rotate(-6deg)}80%{transform:rotate(4deg)}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important}}
+
+/* ===== Piezas comunes ===== */
+.btn{height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--morado);color:#FFF;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn-sec{background:transparent;color:var(--texto);border:1px solid var(--borde)}
+.btn-icono{width:40px;height:40px;padding:0;border-radius:10px;border:1px solid var(--borde);background:var(--panel2);color:var(--texto);display:inline-flex;align-items:center;justify-content:center;position:relative}
+.campo{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--suave)}
+.campo input,.campo select,.campo textarea{height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--borde);background:var(--puro);color:var(--texto);font-size:15px;font-weight:400;letter-spacing:0;text-transform:none}
+.campo textarea{height:auto;padding:12px 14px;resize:vertical}
+.caja-alerta{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:10px;background:var(--al-bg);border:1.5px solid var(--al-borde);color:var(--al-texto);font-size:13px;font-weight:600}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;font-size:12px}
+.logo-mini{position:relative;width:40px;height:40px;border-radius:10px;background:var(--logo-bg);display:flex;align-items:center;justify-content:center;font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:15px;letter-spacing:-.5px;color:#FFF;flex:0 0 auto}
+.logo-mini .j{color:var(--logo-j)}
+.logo-mini .sq{position:absolute;top:-4px;right:-4px;width:8px;height:8px;background:var(--logo-sq)}
+
+/* ===== Inicio, registro y bloqueo ===== */
+.dividida{min-height:100vh;display:flex;flex-wrap:wrap;background:var(--puro)}
+.panel-logo{position:relative;overflow:hidden;flex:1 1 520px;padding:56px;background:var(--lp-bg);color:var(--lp-texto);display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:640px}
+.panel-logo .creditos{position:absolute;bottom:28px;left:0;right:0;text-align:center;font-size:12px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--lp-suave)}
+.panel-form{flex:1 1 480px;padding:56px 48px;display:flex;align-items:center;justify-content:center}
+.form{width:100%;max-width:440px;display:flex;flex-direction:column;gap:18px}
+.fuerza{display:flex;gap:6px}.fuerza span{flex:1;height:6px;border-radius:999px;background:var(--borde)}
+details.conexion{border:1px solid var(--borde);border-radius:12px;padding:10px 14px}
+details.conexion summary{cursor:pointer;font-weight:600;font-size:13px}
+.centrado{min-height:100vh;padding:48px 24px;background:var(--puro);display:flex;align-items:center;justify-content:center}
+.tarjeta{width:100%;max-width:460px;padding:36px;border-radius:20px;background:var(--panel);border:1px solid var(--borde);display:flex;flex-direction:column;gap:20px}
+.secreto{font-family:ui-monospace,Consolas,monospace;font-size:15px;letter-spacing:1px;padding:12px 14px;border-radius:10px;background:var(--panel2);word-break:break-all;user-select:all}
+
+/* ===== Chat ===== */
+.chat{height:100vh;display:flex;flex-direction:column;background:var(--bg)}
+.cabecera{display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding:12px 24px;border-bottom:1px solid var(--borde);background:var(--panel)}
+.cuerpo{display:flex;flex:1;min-height:0}
+.lateral{width:270px;flex:0 0 auto;padding:20px 16px;border-right:1px solid var(--borde);background:var(--panel);display:flex;flex-direction:column;gap:24px;overflow:auto}
+.etq{font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--suave);padding:0 8px}
+.item-canal,.item-persona{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border:0;border-radius:10px;background:transparent;color:var(--texto);text-align:left;font-size:14px}
+.item-canal.activo{background:var(--acc-suave);color:var(--acc-texto)}
+.item-canal:hover,.item-persona:hover{background:var(--panel2)}
+.item-canal.activo:hover{background:var(--acc-suave)}
+.avatar{position:relative;width:30px;height:30px;border-radius:50%;color:#FFF;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex:0 0 auto}
+.contador{margin-left:auto;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--acento);color:#FFF;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.centro{flex:1;min-width:0;display:flex;flex-direction:column}
+.zona{position:relative;flex:1;min-height:0;overflow:auto}
+.marca-agua{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;opacity:var(--marca);color:var(--texto);animation:nx-float 6s ease-in-out infinite}
+.lista{position:relative;padding:24px 28px 40px;display:flex;flex-direction:column;gap:14px}
+.fila{display:flex}
+.burbuja{max-width:560px;padding:12px 14px 8px;border-radius:16px}
+.burbuja .quien{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:4px}
+.burbuja .nombre{font-weight:800;text-transform:uppercase;letter-spacing:.4px}
+.burbuja .sede{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px}
+.burbuja .texto{line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.burbuja .pie{display:flex;justify-content:flex-end;align-items:center;gap:5px;margin-top:6px;font-size:11px;opacity:.85}
+.propia{background:var(--morado);color:#FFF;border-bottom-right-radius:4px;box-shadow:0 6px 18px rgba(142,36,201,.25)}
+.propia .sede{background:rgba(255,255,255,.18);color:#FFF}
+.ajena{background:var(--otro);color:var(--texto);border:1px solid var(--borde);border-bottom-left-radius:4px}
+.ajena .sede{background:var(--acc-suave);color:var(--acc-texto)}
+.privada.propia{outline:2px dashed rgba(255,255,255,.55);outline-offset:-5px}
+.privada.ajena{border-color:var(--acento)}
+.sin-leer{font-size:10px;font-weight:700;letter-spacing:1px;padding:2px 8px;border-radius:999px;background:var(--acento);color:#FFF}
+.pastilla{font-size:12px;padding:6px 12px;border-radius:999px;color:var(--suave);border:1px dashed var(--borde);background:var(--bg)}
+.tarjeta-anuncio,.tarjeta-alerta{position:relative;overflow:hidden;max-width:620px;padding:12px 16px;border-radius:14px;color:#FFF;display:flex;align-items:center;gap:12px}
+.tarjeta-anuncio{background:linear-gradient(135deg,#6B1A9A,#8E24C9 50%,#B23CE6);box-shadow:0 10px 26px rgba(142,36,201,.3)}
+.tarjeta-alerta{background:linear-gradient(135deg,#0B0B0F,#2A0F3D 55%,#6B1A9A);border:1.5px solid #C45BF0;box-shadow:0 10px 26px rgba(11,11,15,.35)}
+.circulo{position:relative;flex:0 0 auto;width:34px;height:34px;border-radius:50%;background:#FFF;display:flex;align-items:center;justify-content:center}
+.brillo{position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.22) 50%,transparent 65%);background-size:250% 100%;pointer-events:none}
+.mini-etq{font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#EBD5FA}
+.redactor{display:flex;gap:10px;padding:16px 28px 22px;border-top:1px solid var(--borde);background:var(--bg)}
+.redactor input{flex:1;min-width:0;height:46px;padding:0 16px;border-radius:12px;border:1px solid var(--borde);background:var(--panel2);color:var(--texto);font-size:14px}
+.derecha{width:330px;flex:0 0 auto;padding:20px;border-left:1px solid var(--borde);background:var(--panel);display:flex;flex-direction:column;gap:16px;overflow:auto}
+.caja{padding:14px;border-radius:12px;background:var(--panel2);display:flex;flex-direction:column;gap:8px;font-size:13px}
+.par{display:flex;justify-content:space-between;gap:8px}.par span:first-child{color:var(--suave)}.par span:last-child{font-weight:600;text-align:right}
+.panel-lineas{font-size:12px;line-height:1.55;white-space:pre-wrap;word-break:break-word;max-height:260px;overflow:auto}
+/* avisos flotantes */
+.avisos-arriba{position:fixed;top:80px;left:50%;transform:translateX(-50%);z-index:35;width:660px;max-width:calc(100% - 48px);display:flex;flex-direction:column;gap:12px;pointer-events:none}
+.banner{position:relative;pointer-events:auto;padding:16px 18px 19px;border-radius:18px;color:#FFF;display:flex;align-items:center;gap:16px;overflow:hidden}
+.banner.anuncio{background:linear-gradient(135deg,#6B1A9A,#8E24C9 45%,#B23CE6);box-shadow:0 20px 44px rgba(142,36,201,.45)}
+.banner.alerta{background:linear-gradient(135deg,#0B0B0F,#2A0F3D 55%,#6B1A9A);border:1.5px solid #C45BF0}
+.banner .icono{position:relative;flex:0 0 auto;width:52px;height:52px;border-radius:50%;background:#FFF;display:flex;align-items:center;justify-content:center}
+.banner .onda{position:absolute;inset:0;border-radius:50%;border:2px solid #FFF}
+.banner.alerta .onda{border-color:#C45BF0}
+.banner .barra{position:absolute;left:0;bottom:0;height:4px;background:rgba(255,255,255,.75)}
+.banner.alerta .barra{background:#C45BF0}
+.banner .cerrar{position:relative;align-self:flex-start;flex:0 0 auto;width:40px;height:40px;border:0;border-radius:10px;background:rgba(255,255,255,.18);color:#FFF;display:inline-flex;align-items:center;justify-content:center}
+.banner .txt{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.banner .grande{font-family:"Space Grotesk",sans-serif;font-size:17px;font-weight:600;line-height:1.35;word-break:break-word}
+.banner .quien{font-size:13px;font-weight:800;letter-spacing:.6px;text-transform:uppercase}
+.tarjeta-privado{position:fixed;right:24px;bottom:96px;z-index:34;width:350px;max-width:calc(100% - 48px);padding:16px;border-radius:16px;background:var(--panel);color:var(--texto);border:1.5px solid var(--acento);box-shadow:0 20px 44px rgba(20,18,24,.24);display:flex;flex-direction:column;gap:12px}
+.aviso-ok{position:fixed;bottom:100px;left:50%;transform:translateX(-50%);z-index:36;padding:12px 16px;border-radius:12px;background:var(--panel);border:1.5px solid var(--morado);color:var(--acc-texto);font-size:13px;font-weight:600;box-shadow:0 12px 30px rgba(0,0,0,.2)}
+.menu-campana{position:absolute;right:0;top:50px;z-index:45;width:340px;padding:12px;border-radius:14px;background:var(--panel);color:var(--texto);border:1px solid var(--borde);box-shadow:0 18px 40px rgba(20,18,24,.2);display:flex;flex-direction:column;gap:6px;max-height:420px;overflow:auto}
+.notif{display:flex;align-items:center;gap:10px;width:100%;padding:10px;border:0;border-radius:10px;color:var(--texto);background:transparent;text-align:left}
+.notif.nueva{background:var(--acc-suave)}
+.notif .ic{flex:0 0 auto;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.globo{position:absolute;top:-7px;right:-7px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--acento);border:2px solid var(--panel);color:#FFF;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.fondo-modal{position:fixed;inset:0;z-index:40;background:rgba(11,11,15,.55);display:flex;align-items:center;justify-content:center;padding:24px}
+.modal{width:100%;max-width:440px;padding:24px;border-radius:18px;background:var(--panel);color:var(--texto);border:1px solid var(--borde);display:flex;flex-direction:column;gap:14px}
+@media (max-width:1100px){.derecha{display:none}}
+@media (max-width:760px){.lateral{display:none}}
+</style>
+</head>
+<body>
+
+<!-- Logo grande animado: se copia en Inicio y en Registro -->
+<template id="tpl-logo">
+<section class="panel-logo" aria-label="JJD Chat">
+<div class="paquetes" aria-hidden="true" style="position:absolute;inset:0;pointer-events:none"></div>
+<div aria-hidden="true" class="lg-ring" style="position:absolute;width:520px;height:520px;border-radius:50%;border:1px solid var(--lp-anillo)"></div>
+<div aria-hidden="true" class="lg-ring lg-ring2" style="position:absolute;width:520px;height:520px;border-radius:50%;border:1px solid var(--lp-anillo)"></div>
+<div role="img" aria-label="Logo JJD Chat" style="position:relative;display:flex;flex-direction:column;align-items:center">
+<div style="display:flex;gap:10px;margin-left:250px;margin-bottom:-8px"><span class="lg-drop" style="width:24px;height:24px;background:var(--lp-texto)"></span><span class="lg-drop lg-d2" style="width:18px;height:18px;background:var(--lp-acc);margin-top:26px"></span><span class="lg-drop lg-d3" style="width:13px;height:13px;background:var(--lp-gris)"></span></div>
+<div class="titulo" style="font-weight:700;font-size:230px;line-height:1;letter-spacing:-14px;padding:0 16px"><span class="lg-rise">J</span><span class="lg-rise lg-r2 lg-glow2" style="color:var(--lp-j)">J</span><span class="lg-rise lg-r3">D</span></div>
+<div class="titulo lg-track" style="font-weight:500;font-size:36px;letter-spacing:16px;margin-top:4px">CHAT</div>
+<span class="lg-bar" style="display:block;width:220px;height:3px;background:var(--lp-acc);margin-top:10px"></span>
+</div>
+<span class="creditos">Jose Velasco · Joselyn Laguna · Darwin Román — Grupo 8</span>
+</section>
+</template>
+
+<!-- ===================== INICIO DE SESIÓN ===================== -->
+<div id="v-login" class="vista dividida">
+<div class="lugar-logo" style="display:contents"></div>
+<section class="panel-form">
+<form id="f-login" class="form nx-in" autocomplete="on" novalidate>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+<h1 class="titulo" style="margin:0;font-size:28px">Iniciar sesión</h1>
+<button type="button" class="btn btn-sec btn-tema" style="height:40px;font-size:13px">Modo oscuro</button>
+</div>
+<p style="margin:0;color:var(--suave);line-height:1.5">Usa tu cuenta de la empresa. FastAPI revisa tu contraseña y tu código TOTP; el servidor del chat nunca ve tu contraseña.</p>
+<label class="campo">Usuario<input id="l-usuario" name="username" autocomplete="username" required></label>
+<label class="campo">Contraseña<input id="l-clave" type="password" name="password" autocomplete="current-password" required></label>
+<label class="campo">Código TOTP (6 dígitos)<input id="l-totp" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="123456"></label>
+<details class="conexion">
+<summary>Conexión: <span id="l-resumen"></span></summary>
+<div style="display:flex;flex-direction:column;gap:12px;margin-top:12px">
+<div style="display:flex;gap:8px;flex-wrap:wrap">
+<button type="button" class="btn btn-sec" data-preset="local" style="height:36px;font-size:13px">Esta computadora</button>
+<button type="button" class="btn btn-sec" data-preset="red" style="height:36px;font-size:13px">Red del PI (10.10.20.2)</button>
+</div>
+<div style="display:grid;grid-template-columns:2fr 1fr;gap:10px">
+<label class="campo">IP del servidor<input id="l-ip"></label>
+<label class="campo">Puerto<input id="l-puerto" inputmode="numeric"></label>
+</div>
+<label class="campo">FastAPI<input id="l-auth"></label>
+</div>
+</details>
+<div id="l-error" class="caja-alerta al-glow" role="alert" hidden></div>
+<button class="btn" type="submit" style="height:52px;font-size:15px">Entrar</button>
+<div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:13px"><a href="#" id="ir-registro" style="font-weight:600">¿No tienes cuenta? Regístrate</a></div>
+</form>
+</section>
+</div>
+
+<!-- ===================== REGISTRO ===================== -->
+<div id="v-registro" class="vista dividida" hidden>
+<div class="lugar-logo" style="display:contents"></div>
+<section class="panel-form">
+<form id="f-registro" class="form nx-in" novalidate>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+<h1 class="titulo" style="margin:0;font-size:28px">Crear cuenta</h1>
+<button type="button" class="btn btn-sec btn-tema" style="height:40px;font-size:13px">Modo oscuro</button>
+</div>
+<p style="margin:0;color:var(--suave);line-height:1.5">Tu cuenta se crea siempre con el rol <strong>Empleado</strong>. Solo un Administrador puede crear otro Administrador.</p>
+<label class="campo">Usuario<input id="r-usuario" autocomplete="username" maxlength="30"></label>
+<label class="campo">Contraseña<input id="r-clave" type="password" autocomplete="new-password"></label>
+<div class="fuerza" aria-hidden="true"><span></span><span></span><span></span></div>
+<span id="r-fuerza" style="font-size:12px;color:var(--suave);margin-top:-10px">Mínimo 6 caracteres. Mejor si mezclas letras, números y símbolos.</span>
+<label class="campo">Repite la contraseña<input id="r-clave2" type="password" autocomplete="new-password"></label>
+<div id="r-error" class="caja-alerta al-glow" role="alert" hidden></div>
+<button class="btn" type="submit" style="height:52px;font-size:15px">Crear cuenta</button>
+<a href="#" class="ir-login" style="font-size:13px;font-weight:600">¿Ya tienes cuenta? Inicia sesión</a>
+</form>
+<div id="r-listo" class="form nx-in" hidden>
+<h1 class="titulo" style="margin:0;font-size:28px">Cuenta creada</h1>
+<p style="margin:0;line-height:1.5">Ahora agrega tu <strong>clave TOTP</strong> en tu app de códigos (por ejemplo Google Authenticator), o úsala con <code>totp_helper.py</code>. Te pedirá el código de 6 dígitos al entrar.</p>
+<div class="secreto" id="r-secreto"></div>
+<button type="button" class="btn btn-sec" id="r-copiar">Copiar clave</button>
+<div class="caja-alerta">Esta clave se muestra una sola vez. No la compartas ni la pongas en capturas del informe.</div>
+<button type="button" class="btn ir-login-btn" style="height:52px">Ir a iniciar sesión</button>
+</div>
+</section>
+</div>
+
+<!-- ===================== CARGANDO ===================== -->
+<div id="v-cargando" class="vista centrado" hidden>
+<div class="tarjeta nx-in">
+<div style="display:flex;align-items:center;gap:12px"><div class="logo-mini">J<span class="j">J</span>D<span class="sq"></span></div><div><h2 class="titulo" style="margin:0;font-size:22px">Conectando…</h2><span style="color:var(--suave)" id="c-hola"></span></div></div>
+<div id="c-pasos" style="display:flex;flex-direction:column;gap:14px"></div>
+</div>
+</div>
+
+<!-- ===================== BIENVENIDA (logo en pantalla completa) ===================== -->
+<div id="v-splash" class="vista" hidden style="min-height:100vh;padding:48px 24px;background:var(--lp-bg);color:var(--lp-texto);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center"></div>
+
+<!-- ===================== BLOQUEO 429 ===================== -->
+<div id="v-bloqueo" class="vista centrado" hidden>
+<div class="tarjeta nx-in" style="align-items:center;text-align:center">
+<div class="al-glow" style="width:84px;height:84px;border-radius:50%;background:var(--al-bg);border:2px solid var(--al-borde);display:flex;align-items:center;justify-content:center"><svg style="animation:lock-shake 1.2s ease-in-out infinite" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="var(--al-icono)" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></div>
+<h1 class="titulo" style="margin:0;font-size:26px">Demasiados intentos</h1>
+<p style="margin:0;color:var(--suave);line-height:1.6">FastAPI permite 5 inicios de sesión por minuto (respondió HTTP 429). Espera y vuelve a intentarlo.</p>
+<div class="titulo" style="font-size:56px;font-weight:700;color:var(--acc-texto)" id="b-segundos">60</div>
+<button class="btn" id="b-volver" disabled style="width:100%;height:50px">Volver a intentar</button>
+</div>
+</div>
+
+<!-- ===================== AVISOS (servidor lleno, sin conexión, expulsado…) ===================== -->
+<div id="v-aviso" class="vista centrado" hidden>
+<div class="tarjeta nx-in" style="align-items:center;text-align:center">
+<div class="al-glow" style="width:84px;height:84px;border-radius:50%;background:var(--al-bg);border:2px solid var(--al-borde);display:flex;align-items:center;justify-content:center"><svg class="al-shake" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="var(--al-icono)" stroke-width="2" aria-hidden="true"><path d="M12 3 2 21h20z"></path><path d="M12 10v5M12 18h.01"></path></svg></div>
+<h1 class="titulo" style="margin:0;font-size:26px" id="a-titulo"></h1>
+<p style="margin:0;color:var(--suave);line-height:1.6" id="a-texto"></p>
+<p style="margin:0;font-size:12px;color:var(--suave);line-height:1.5;word-break:break-word" id="a-detalle"></p>
+<button class="btn" id="a-volver" style="width:100%;height:50px">Volver al inicio de sesión</button>
+</div>
+</div>
+
+<!-- ===================== CHAT ===================== -->
+<div id="v-chat" class="vista chat" hidden>
+<header class="cabecera">
+<div style="display:flex;align-items:center;gap:10px">
+<div class="logo-mini">J<span class="j nx-glow">J</span>D<span class="sq nx-pulse"></span></div>
+<div style="display:flex;flex-direction:column"><span class="titulo" style="font-weight:700;font-size:18px;letter-spacing:1px">JJD CHAT</span><span style="font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:var(--suave)">Chat empresarial seguro</span></div>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px;margin-left:16px">
+<span class="chip" id="h-cifrado" style="background:var(--acc-suave);color:var(--acc-texto);font-weight:600"></span>
+<span class="chip" id="h-donde" style="border:1px solid var(--borde);color:var(--suave)"></span>
+</div>
+<div style="margin-left:auto;display:flex;align-items:center;gap:12px">
+<div style="position:relative">
+<button class="btn-icono" id="h-campana" aria-label="Notificaciones"></button>
+<div class="menu-campana nx-in" id="h-menu" hidden></div>
+</div>
+<button class="btn-icono" id="h-guardar" aria-label="Guardar historial" style="width:auto;padding:0 14px;gap:8px;font-size:13px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><path d="M17 21v-8H7v8M7 3v5h8"></path></svg>Guardar historial</button>
+<button class="btn-icono btn-tema" style="width:auto;padding:0 14px;font-size:13px">Modo oscuro</button>
+<div style="display:flex;align-items:center;gap:10px">
+<div class="avatar" id="h-avatar" style="width:36px;height:36px;background:var(--morado)"></div>
+<div style="display:flex;flex-direction:column"><span style="font-weight:700" id="h-nombre"></span><span style="font-size:12px;color:var(--acc-texto)" id="h-rol"></span></div>
+<button class="btn-icono" id="h-salir" aria-label="Cerrar sesión" style="background:transparent"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"></path></svg></button>
+</div>
+</div>
+</header>
+<div class="cuerpo">
+<nav class="lateral" aria-label="Canales y usuarios">
+<div style="display:flex;flex-direction:column;gap:4px"><span class="etq" style="padding-bottom:6px">Canales</span><div id="s-canales"></div></div>
+<div style="display:flex;flex-direction:column;gap:6px"><span class="etq" id="s-titulo-personas">Conectados</span><span style="font-size:11px;color:var(--suave);padding:0 8px" id="s-nota-personas">Toca a alguien para escribirle en privado</span><div id="s-personas"></div></div>
+</nav>
+<main class="centro">
+<div style="padding:16px 28px;border-bottom:1px solid var(--borde);display:flex;flex-wrap:wrap;align-items:baseline;gap:12px">
+<h2 class="titulo" style="margin:0;font-size:22px;text-transform:uppercase;letter-spacing:.6px" id="m-canal">#GENERAL</h2>
+<span style="color:var(--suave)" id="m-desc"></span>
+</div>
+<div class="zona" id="m-zona">
+<div class="marca-agua" aria-hidden="true">
+<div style="display:flex;gap:10px;margin-left:210px;margin-bottom:-10px"><span style="width:22px;height:22px;background:currentColor"></span><span style="width:16px;height:16px;background:var(--acento);margin-top:24px"></span><span style="width:12px;height:12px;background:currentColor"></span></div>
+<div class="titulo" style="font-weight:700;font-size:240px;line-height:1;letter-spacing:-14px">J<span style="color:var(--acento)">J</span>D</div>
+<div class="titulo" style="font-weight:500;font-size:34px;letter-spacing:18px">CHAT</div>
+</div>
+<div class="lista" id="m-lista" aria-live="polite"></div>
+</div>
+<div id="m-privado" hidden style="display:flex;align-items:center;gap:8px;padding:10px 28px 0;background:var(--bg)"></div>
+<form class="redactor" id="f-mensaje">
+<label for="m-texto" class="oculto">Mensaje</label>
+<input id="m-texto" autocomplete="off" maxlength="500">
+<button class="btn" type="submit" style="height:46px;padding:0 20px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 2 11 13"></path><path d="M22 2 15 22l-4-9-9-4z"></path></svg>Enviar</button>
+</form>
+</main>
+<aside class="derecha" id="d-panel"></aside>
+</div>
+<div class="avisos-arriba" id="avisos-arriba"></div>
+<div id="tarjeta-privado"></div>
+<div id="modales"></div>
+</div>
+<div id="aviso-ok" class="aviso-ok" role="status" hidden></div>
+
+<script>
+"use strict";
+// ======================================================================
+// JJD Chat · interfaz. Toda la conexión la hace el programa en Go:
+// esta página solo le pide cosas a 127.0.0.1 y muestra lo que llega.
+// ======================================================================
+const CLAVE = "__CLAVE_INTERFAZ__";
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => Array.from(document.querySelectorAll(s));
+
+// Iconos (texto fijo, nunca datos del usuario)
+const IC = {
+  campana: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path>',
+  alerta: '<path d="M12 3 2 21h20z"></path><path d="M12 10v5M12 18h.01"></path>',
+  candado: '<rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path>',
+  globo: '<path d="M4 4h16v12H8l-4 4z"></path>',
+  x: '<path d="M18 6 6 18M6 6l12 12"></path>',
+  ok: '<path d="M5 12l5 5L20 7"></path>',
+  doble: '<path d="M3 12l5 5L18 7"></path><path d="M12 17l1 0L23 7"></path>',
+  escudo: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>',
+};
+function svg(nombre, tam, color, clase, grosor) {
+  const ns = "http://www.w3.org/2000/svg";
+  const e = document.createElementNS(ns, "svg");
+  e.setAttribute("width", tam); e.setAttribute("height", tam);
+  e.setAttribute("viewBox", nombre === "doble" ? "0 0 30 24" : "0 0 24 24");
+  e.setAttribute("fill", "none"); e.setAttribute("stroke", color || "currentColor");
+  e.setAttribute("stroke-width", grosor || "2.2"); e.setAttribute("aria-hidden", "true");
+  if (clase) e.setAttribute("class", clase);
+  e.innerHTML = IC[nombre];
+  return e;
+}
+// h crea elementos. El texto siempre va con textContent: así un mensaje nunca puede meter código.
+function h(tag, props, ...hijos) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k === "class") e.className = v;
+    else if (k === "style") e.style.cssText = v;
+    else if (k === "text") e.textContent = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of hijos.flat()) if (c !== null && c !== undefined && c !== false) e.append(c);
+  return e;
+}
+
+async function api(ruta, datos) {
+  const op = { method: datos === undefined ? "GET" : "POST", headers: { "X-JJD-Clave": CLAVE } };
+  if (datos !== undefined) { op.headers["Content-Type"] = "application/json"; op.body = JSON.stringify(datos); }
+  const r = await fetch(ruta, op);
+  let j = {};
+  try { j = await r.json(); } catch (_) {}
+  if (!r.ok) { const e = new Error(j.error || ("HTTP " + r.status)); e.codigo = j.codigo || "error"; throw e; }
+  return j;
+}
+function ver(nombre) { $$(".vista").forEach((v) => (v.hidden = v.id !== "v-" + nombre)); window.scrollTo(0, 0); }
+function guardarLocal(k, v) { try { localStorage.setItem("jjd." + k, v); } catch (_) {} }
+function leerLocal(k) { try { return localStorage.getItem("jjd." + k); } catch (_) { return null; } }
+
+// ---------------- Tema: siempre empieza en claro ----------------
+function ponerTema(t) {
+  document.documentElement.dataset.tema = t;
+  $$(".btn-tema").forEach((b) => (b.textContent = t === "claro" ? "Modo oscuro" : "Modo claro"));
+}
+$$(".btn-tema").forEach((b) => b.addEventListener("click", () => ponerTema(document.documentElement.dataset.tema === "claro" ? "oscuro" : "claro")));
+ponerTema("claro");
+
+// ---------------- Logo grande en Inicio y Registro ----------------
+$$(".lugar-logo").forEach((lugar) => {
+  const copia = $("#tpl-logo").content.cloneNode(true);
+  const caja = copia.querySelector(".paquetes");
+  for (let i = 0; i < 14; i++) {
+    const t = 8 + (i % 3) * 4;
+    const color = i % 3 === 0 ? "var(--lp-acc)" : i % 3 === 1 ? "var(--lp-pk1)" : "var(--lp-pk2)";
+    caja.append(h("span", { class: "lg-pk", style: `left:${(i * 37 + 11) % 96}%;width:${t}px;height:${t}px;background:${color};animation-duration:${7 + (i % 5) * 1.6}s;animation-delay:${(i * 0.9) % 7}s` }));
+  }
+  lugar.replaceWith(copia);
+});
+
+// ---------------- Conexión (IP, puerto, FastAPI) ----------------
+let CONFIG = { auth: "http://127.0.0.1:8000", ip: "127.0.0.1", puerto: "8080", cifrado: false };
+function resumenConexion() { $("#l-resumen").textContent = $("#l-ip").value + ":" + $("#l-puerto").value; }
+function llenarConexion(c) { $("#l-ip").value = c.ip; $("#l-puerto").value = c.puerto; $("#l-auth").value = c.auth; resumenConexion(); }
+$$("[data-preset]").forEach((b) => b.addEventListener("click", () => {
+  const red = b.dataset.preset === "red";
+  llenarConexion({ ip: red ? "10.10.20.2" : "127.0.0.1", puerto: "8080", auth: red ? "http://10.10.20.2:8000" : "http://127.0.0.1:8000" });
+}));
+["#l-ip", "#l-puerto"].forEach((s) => $(s).addEventListener("input", resumenConexion));
+
+// ---------------- Inicio de sesión ----------------
+function mostrarError(caja, texto) {
+  caja.replaceChildren(svg("alerta", 18, "var(--al-icono)"), h("span", { text: texto }));
+  caja.hidden = false;
+}
+$("#ir-registro").addEventListener("click", (e) => { e.preventDefault(); $("#f-registro").hidden = false; $("#r-listo").hidden = true; ver("registro"); });
+$$(".ir-login").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); ver("login"); }));
+$(".ir-login-btn").addEventListener("click", () => ver("login"));
+
+const PASOS = ["Revisando usuario y código TOTP con FastAPI", "Abriendo el socket con el servidor del chat", "Entrando al canal #GENERAL"];
+function pintarPasos(hechos, error) {
+  $("#c-pasos").replaceChildren(...PASOS.map((p, i) => {
+    const hecho = i < hechos, actual = i === hechos && !error;
+    const bolita = h("span", { style: `width:26px;height:26px;border-radius:50%;flex:0 0 auto;display:flex;align-items:center;justify-content:center;${hecho ? "background:var(--morado)" : "border:2px solid var(--borde)" }` });
+    if (hecho) bolita.append(svg("ok", 16, "#FFF", "", "3"));
+    if (actual) bolita.style.cssText += ";border-color:var(--acento);border-top-color:transparent;animation:nx-spin 1s linear infinite";
+    return h("div", { style: `display:flex;align-items:center;gap:12px;font-size:14px;color:${hecho || actual ? "var(--texto)" : "var(--suave)"}` }, bolita, h("span", { text: p }));
+  }));
+}
+
+$("#f-login").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const datos = { usuario: $("#l-usuario").value.trim(), clave: $("#l-clave").value, totp: $("#l-totp").value.trim(), ip: $("#l-ip").value.trim(), puerto: $("#l-puerto").value.trim(), auth: $("#l-auth").value.trim() };
+  if (!datos.usuario || !datos.clave) return mostrarError($("#l-error"), "Escribe tu usuario y tu contraseña.");
+  if (datos.totp && !/^\d{6}$/.test(datos.totp)) return mostrarError($("#l-error"), "El código TOTP tiene 6 números.");
+  $("#l-error").hidden = true;
+  guardarLocal("ip", datos.ip); guardarLocal("puerto", datos.puerto); guardarLocal("auth", datos.auth);
+  $("#c-hola").textContent = "Hola, " + datos.usuario + ". Estamos preparando tu sesión.";
+  ver("cargando"); pintarPasos(0);
+  const t1 = setTimeout(() => pintarPasos(1), 700);
+  try {
+    const perfil = await api("/api/login", datos);
+    clearTimeout(t1); pintarPasos(2);
+    $("#l-clave").value = ""; $("#l-totp").value = "";
+    await esperar(450); pintarPasos(3); await esperar(350);
+    entrarAlChat(perfil, true);
+  } catch (err) {
+    clearTimeout(t1);
+    $("#l-clave").value = ""; $("#l-totp").value = "";
+    manejarErrorLogin(err);
+  }
+});
+const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function manejarErrorLogin(err) {
+  switch (err.codigo) {
+    case "bloqueado": return mostrarBloqueo();
+    case "auth_caida": return mostrarAviso("Autenticación no disponible", "No pudimos contactar a FastAPI. Revisa que el servicio esté encendido y que la dirección sea la correcta.", err.message);
+    case "servidor_lleno": return mostrarAviso("Servidor lleno", "El servidor del chat llegó a su límite de conexiones al mismo tiempo (SERVER_BUSY). Intenta en un momento.", "");
+    case "sin_servidor": return mostrarAviso("No llegamos al servidor", "Tu equipo no pudo abrir la conexión con el servidor del chat. Si estás en la red de invitados (VLAN 30), el firewall de R1 bloquea el acceso: conéctate a la red de usuarios.", err.message);
+    default: ver("login"); mostrarError($("#l-error"), err.message);
+  }
+}
+
+// ---------------- Bloqueo por 429 ----------------
+let relojBloqueo = null;
+function mostrarBloqueo() {
+  ver("bloqueo");
+  let s = 60; $("#b-segundos").textContent = s; $("#b-volver").disabled = true;
+  clearInterval(relojBloqueo);
+  relojBloqueo = setInterval(() => {
+    s--; $("#b-segundos").textContent = Math.max(s, 0);
+    if (s <= 0) { clearInterval(relojBloqueo); $("#b-volver").disabled = false; $("#b-volver").focus(); }
+  }, 1000);
+}
+$("#b-volver").addEventListener("click", () => ver("login"));
+
+// ---------------- Avisos ----------------
+function mostrarAviso(titulo, texto, detalle) {
+  $("#a-titulo").textContent = titulo; $("#a-texto").textContent = texto; $("#a-detalle").textContent = detalle || "";
+  ver("aviso");
+}
+$("#a-volver").addEventListener("click", () => ver("login"));
+
+// ---------------- Registro ----------------
+function fuerzaClave(c) {
+  let p = 0;
+  if (c.length >= 6) p++;
+  if (c.length >= 10 && /[A-Za-z]/.test(c) && /\d/.test(c)) p++;
+  if (/[^A-Za-z0-9]/.test(c) && c.length >= 8) p++;
+  return p;
+}
+$("#r-clave").addEventListener("input", () => {
+  const p = fuerzaClave($("#r-clave").value);
+  $$(".fuerza span").forEach((s, i) => (s.style.background = i < p ? (p === 3 ? "var(--morado)" : "var(--acento)") : "var(--borde)"));
+  $("#r-fuerza").textContent = ["Mínimo 6 caracteres.", "Aceptable. Puedes hacerla más fuerte.", "Buena.", "Muy fuerte."][p];
+});
+$("#f-registro").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const usuario = $("#r-usuario").value.trim(), clave = $("#r-clave").value, clave2 = $("#r-clave2").value;
+  if (usuario.length < 3) return mostrarError($("#r-error"), "El usuario debe tener al menos 3 caracteres.");
+  if (clave.length < 6) return mostrarError($("#r-error"), "La contraseña debe tener al menos 6 caracteres.");
+  if (clave !== clave2) return mostrarError($("#r-error"), "Las dos contraseñas no son iguales.");
+  $("#r-error").hidden = true;
+  try {
+    const res = await api("/api/registro", { usuario, clave, auth: $("#l-auth").value.trim() });
+    $("#r-secreto").textContent = res.totp_secret || "(esta cuenta no usa TOTP)";
+    $("#r-clave").value = ""; $("#r-clave2").value = "";
+    $("#f-registro").hidden = true; $("#r-listo").hidden = false;
+    $("#l-usuario").value = usuario;
+  } catch (err) {
+    if (err.codigo === "auth_caida") return mostrarAviso("Autenticación no disponible", "No pudimos contactar a FastAPI para crear la cuenta.", err.message);
+    mostrarError($("#r-error"), err.message);
+  }
+});
+$("#r-copiar").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("#r-secreto").textContent); avisoOk("Clave copiada"); } catch (_) { avisoOk("Selecciona la clave y cópiala con Ctrl + C"); }
+});
+
+// ======================================================================
+// CHAT
+// ======================================================================
+let S = null;      // estado de la sesión
+let fuente = null; // conexión de eventos con el programa en Go
+const COLORES = ["#3F3F4A", "#5B5B66", "#6B1A9A", "#2A0F3D", "#7A1BB0", "#4A4A57"];
+function colorDe(n) { let x = 0; for (const c of n) x = (x * 31 + c.charCodeAt(0)) >>> 0; return COLORES[x % COLORES.length]; }
+function horaAhora() { return new Date().toTimeString().slice(0, 5); }
+
+function estadoNuevo(perfil) {
+  return { perfil, sede: "", canal: "general", canales: new Map(), personas: new Map(), items: [], notifs: [], alertas: [],
+    panel: null, privadoA: null, campanaAbierta: false, sonando: null, tarjetaPrivado: false, ultimoAnuncio: null, expulsado: "",
+    reproduciendo: true, seq: 1 };
+}
+
+function entrarAlChat(perfil, conBienvenida) {
+  S = estadoNuevo(perfil);
+  S.personas.set(perfil.usuario, { sede: "", rol: perfil.rol, yo: true });
+  $("#h-nombre").textContent = perfil.usuario;
+  $("#h-rol").textContent = perfil.rol;
+  $("#h-avatar").textContent = perfil.usuario.charAt(0).toUpperCase();
+  $("#h-cifrado").replaceChildren(svg("candado", 14, "currentColor", "", "2"), document.createTextNode(perfil.cifrado ? "Cifrado TLS" : "TCP sin TLS"));
+  pintarTodo();
+  abrirEventos();
+  if (conBienvenida) {
+    mostrarBienvenida(perfil);
+    setTimeout(() => { ver("chat"); $("#m-texto").focus(); }, 1900);
+  } else { ver("chat"); }
+}
+
+function mostrarBienvenida(p) {
+  const v = $("#v-splash");
+  v.replaceChildren(
+    h("div", { style: "display:flex;gap:10px;margin-left:230px;margin-bottom:-8px" },
+      h("span", { class: "lg-drop", style: "width:22px;height:22px;background:var(--lp-texto)" }),
+      h("span", { class: "lg-drop lg-d2", style: "width:16px;height:16px;background:var(--lp-acc);margin-top:24px" }),
+      h("span", { class: "lg-drop lg-d3", style: "width:12px;height:12px;background:var(--lp-gris)" })),
+    h("div", { class: "titulo", style: "font-weight:700;font-size:220px;line-height:1;letter-spacing:-14px" },
+      h("span", { class: "lg-rise", text: "J" }), h("span", { class: "lg-rise lg-r2 lg-glow2", style: "color:var(--lp-j)", text: "J" }), h("span", { class: "lg-rise lg-r3", text: "D" })),
+    h("div", { class: "titulo lg-track", style: "font-weight:500;font-size:34px;letter-spacing:16px", text: "CHAT" }),
+    h("div", { style: "width:280px;height:4px;border-radius:999px;background:var(--lp-off);overflow:hidden;margin-top:36px" },
+      h("div", { style: "height:4px;background:var(--lp-acc);animation:lg-fill 1.7s ease-in-out both" })),
+    h("p", { style: "margin:14px 0 0;color:var(--lp-suave)" }, "Bienvenido, ", h("strong", { style: "color:var(--lp-texto)", text: p.usuario }), " · " + (p.esAdmin ? "Modo administrador" : p.rol)));
+  ver("splash");
+}
+
+// Eventos en vivo (Server-Sent Events) desde el programa en Go
+function abrirEventos() {
+  if (fuente) fuente.close();
+  S.reproduciendo = true;
+  fuente = new EventSource("/api/eventos?clave=" + encodeURIComponent(CLAVE));
+  fuente.onmessage = (m) => { try { recibir(JSON.parse(m.data)); } catch (e) { console.error(e); } };
+  setTimeout(() => { if (S) S.reproduciendo = false; }, 900);
+}
+
+// ---------------- Lo que llega del servidor ----------------
+function agregar(item) { item.id = S.seq++; S.items.push(item); if (S.items.length > 400) S.items.shift(); }
+function persona(nombre, sede) {
+  if (!nombre) return;
+  const p = S.personas.get(nombre) || { sede: "", rol: "" };
+  if (sede) p.sede = sede;
+  S.personas.set(nombre, p);
+}
+
+function recibir(ev) {
+  if (!S) return;
+  switch (ev.tipo) {
+    case "conectado":
+      agregar({ tipo: "sis", texto: "Conectado al servidor " + S.perfil.servidor });
+      break;
+    case "info":
+      if (ev.sede) { S.sede = ev.sede; persona(S.perfil.usuario, ev.sede); }
+      if (ev.canal) S.canal = ev.canal;
+      break;
+    case "mensaje":
+      persona(ev.autor, ev.sede);
+      agregar({ tipo: "msg", autor: ev.autor, sede: ev.sede, texto: ev.texto, hora: ev.hora, canal: ev.canal });
+      break;
+    case "privado": {
+      persona(ev.autor, ev.sede);
+      const leyendo = S.privadoA === ev.autor && document.hasFocus();
+      const id = S.seq;
+      agregar({ tipo: "msg", autor: ev.autor, sede: ev.sede, texto: ev.texto, hora: ev.hora, de: ev.autor, noLeido: !leyendo });
+      if (!leyendo) {
+        S.notifs.push({ id, tipo: "privado", de: ev.autor, texto: ev.texto, leido: false });
+        S.tarjetaPrivado = true;
+        sonar("privado");
+      }
+      break;
+    }
+    case "entra":
+      persona(ev.autor, ev.sede);
+      agregar({ tipo: "sis", texto: ev.autor + " · " + ev.sede + " se unió al chat" });
+      break;
+    case "sale":
+      S.personas.delete(ev.autor);
+      agregar({ tipo: "sis", texto: ev.autor + " · " + ev.sede + " salió del chat" });
+      break;
+    case "expulsion":
+      S.personas.delete(ev.autor);
+      agregar({ tipo: "sis", texto: ev.autor + " fue expulsado por un administrador" });
+      break;
+    case "anuncio":
+      anuncio(ev.autor, ev.texto, ev.hora);
+      break;
+    case "anuncio_ok":
+      if (S.ultimoAnuncio) { anuncio(S.perfil.usuario, S.ultimoAnuncio, horaAhora()); S.ultimoAnuncio = null; }
+      avisoOk(ev.texto);
+      break;
+    case "alerta":
+      alerta(ev.texto, ev.hora);
+      break;
+    case "denegado":
+      denegado("ACCESO_DENEGADO · el servidor lo registró", ev.texto);
+      break;
+    case "error":
+      denegado(/permiso/i.test(ev.texto) ? "ACCESO_DENEGADO · el servidor lo registró" : "El servidor respondió con un error", ev.texto);
+      break;
+    case "canal":
+      S.canal = ev.canal;
+      agregar({ tipo: "sis", texto: "Ahora estás en #" + ev.canal.toUpperCase() });
+      api("/api/comando", { nombre: "canales" }).catch(() => {});
+      break;
+    case "canal_info":
+      S.canales.set(ev.canal, { desc: ev.texto, n: ev.conectados || 0, acceso: !!ev.acceso });
+      if (ev.actual) S.canal = ev.canal;
+      break;
+    case "conectados": {
+      const nuevos = new Map();
+      for (const p of ev.lista || []) nuevos.set(p.usuario, Object.assign({}, S.personas.get(p.usuario) || {}, { sede: p.sede }));
+      if (!nuevos.has(S.perfil.usuario)) nuevos.set(S.perfil.usuario, S.personas.get(S.perfil.usuario) || {});
+      nuevos.get(S.perfil.usuario).yo = true;
+      S.personas = nuevos;
+      break;
+    }
+    case "recibido": confirmar(ev.texto, ev.destino); break;
+    case "panel": leerPanel(ev.lineas || []); break;
+    case "expulsado": S.expulsado = ev.texto; break;
+    case "ocupado": mostrarAviso("Servidor lleno", "El servidor llegó a su límite de conexiones (SERVER_BUSY).", ev.texto); break;
+    case "despedida": break;
+    case "desconectado": terminar(ev.texto); return;
+    default:
+      if (ev.texto) agregar({ tipo: "sis", texto: ev.texto });
+  }
+  pintarTodo();
+}
+
+function anuncio(autor, texto, hora) {
+  agregar({ tipo: "anuncio", autor, texto, hora });
+  S.notifs.push({ id: S.seq, tipo: "anuncio", de: autor, texto, leido: false });
+  if (!S.reproduciendo) { bannerAnuncio(autor, texto); sonar("anuncio"); }
+}
+function alerta(texto, hora) {
+  agregar({ tipo: "alerta", texto, hora });
+  S.alertas.push({ texto, hora });
+  S.notifs.push({ id: S.seq, tipo: "alerta", de: "Monitor", texto, leido: false });
+  S.flashAlerta = Date.now();
+  if (!S.reproduciendo) { bannerAlerta(texto); sonar("alerta"); }
+}
+
+// Estado de mis mensajes: Pendiente -> Enviado -> Recibido (cuando el servidor confirma)
+function confirmar(texto, destino) {
+  const t = (texto || "").trim();
+  let it = S.items.find((i) => i.propio && i.estado !== "recibido" && i.texto.trim() === t);
+  if (!it) it = S.items.find((i) => i.propio && i.estado !== "recibido");
+  if (it) { it.estado = "recibido"; it.destino = destino; }
+}
+
+// El panel de seguridad llega como líneas de texto; sacamos los roles de los conectados
+function leerPanel(lineas) {
+  S.panel = { lineas, hora: horaAhora() };
+  for (const l of lineas) {
+    const m = l.match(/^- (.+?) · (.+?) \| (.+?) \| #/);
+    if (m) persona(m[1], m[2]), (S.personas.get(m[1]).rol = m[3]);
+  }
+}
+
+function terminar(motivo) {
+  if (fuente) { fuente.close(); fuente = null; }
+  const exp = S && S.expulsado;
+  S = null;
+  cerrarFlotantes();
+  if (exp) mostrarAviso("Te sacaron del chat", "Un administrador cerró tu sesión. Si crees que es un error, habla con él.", exp);
+  else mostrarAviso("Sesión terminada", "La conexión con el servidor del chat se cerró.", motivo);
+}
+function cerrarFlotantes() { $("#avisos-arriba").replaceChildren(); $("#tarjeta-privado").replaceChildren(); $("#modales").replaceChildren(); }
+
+// ---------------- Campana (se mueve cuando llega algo) ----------------
+function sonar(tipo) {
+  if (S.reproduciendo) return;
+  S.sonando = tipo;
+  clearTimeout(S.relojCampana);
+  S.relojCampana = setTimeout(() => { if (S) { S.sonando = null; pintarCampana(); } }, 3900);
+}
+
+// ---------------- Banners de arriba ----------------
+function banner(tipo, nodoIcono, etiqueta, quien, texto, segundos, botones) {
+  const caja = $("#avisos-arriba");
+  const b = h("div", { class: "banner " + tipo + (tipo === "alerta" ? " al-banner" : " ban-in"), role: "alert" });
+  if (tipo === "anuncio") b.append(h("span", { class: "brillo ann-shine", "aria-hidden": "true" }));
+  const icono = h("span", { class: "icono" }, h("span", { class: "onda bell-wave", "aria-hidden": "true" }), h("span", { class: "onda bell-wave", style: "animation-delay:.7s", "aria-hidden": "true" }), nodoIcono);
+  const txt = h("div", { class: "txt" }, h("span", { class: "mini-etq", text: etiqueta }));
+  if (quien) txt.append(h("span", { class: "quien", text: quien }));
+  txt.append(h("span", { class: "grande", text: texto }));
+  if (botones) txt.append(h("div", { style: "display:flex;flex-wrap:wrap;gap:8px;margin-top:6px" }, botones));
+  const cerrar = h("button", { class: "cerrar", "aria-label": "Cerrar aviso", onclick: () => b.remove() }, svg("x", 16, "currentColor", "", "2.4"));
+  b.append(icono, txt, cerrar, h("span", { class: "barra", style: `animation:barra ${segundos}s linear both`, "aria-hidden": "true" }));
+  caja.prepend(b);
+  setTimeout(() => b.remove(), segundos * 1000);
+  while (caja.children.length > 3) caja.lastChild.remove();
+}
+function bannerAnuncio(autor, texto) {
+  const p = S.personas.get(autor) || {};
+  banner("anuncio", svg("campana", 28, "#8E24C9", "bell-ring", "2.3"), "Nuevo anuncio · para toda la empresa", autor + (p.sede ? " · " + p.sede : ""), texto, 7);
+}
+function bannerAlerta(texto) {
+  const botones = S.perfil.esAdmin ? [
+    h("button", { style: "height:36px;padding:0 14px;border-radius:10px;border:0;background:#FFF;color:#6B1A9A;font-weight:700;font-size:13px", text: "Ver panel", onclick: (e) => { e.target.closest(".banner").remove(); verPanel(); } }),
+    h("button", { style: "height:36px;padding:0 14px;border-radius:10px;border:1.5px solid rgba(255,255,255,.7);background:transparent;color:#FFF;font-weight:600;font-size:13px", text: "Expulsar a alguien", onclick: (e) => { e.target.closest(".banner").remove(); abrirExpulsar(); } }),
+  ] : null;
+  banner("alerta", svg("alerta", 28, "#8E24C9", "al-shake", "2.3"), "ALERTA_SEGURIDAD · Monitor de intentos", "", texto, 9, botones);
+}
+function denegado(titulo, texto) {
+  if (!S || S.reproduciendo) return;
+  banner("alerta", svg("candado", 26, "#8E24C9", "al-shake", "2.3"), titulo, "", texto, 4.5);
+}
+function verPanel() {
+  S.notifs.forEach((n) => { if (n.tipo === "alerta") n.leido = true; });
+  S.flashAlerta = Date.now();
+  api("/api/comando", { nombre: "seguridad" }).catch((e) => denegado("No se pudo pedir el panel", e.message));
+  pintarTodo();
+}
+
+let relojOk = null;
+function avisoOk(texto) {
+  const a = $("#aviso-ok"); a.textContent = texto; a.hidden = false;
+  clearTimeout(relojOk); relojOk = setTimeout(() => (a.hidden = true), 3200);
+}
+
+// ---------------- Pintar la pantalla ----------------
+function pintarTodo() {
+  if (!S) return;
+  const yo = S.personas.get(S.perfil.usuario) || {};
+  $("#h-donde").textContent = (S.sede || yo.sede || "Ubicando…") + " · " + (S.perfil.ipLocal || "");
+  pintarCanales(); pintarPersonas(); pintarMensajes(); pintarPrivadoActivo(); pintarDerecha(); pintarCampana(); pintarTarjetaPrivado();
+}
+
+const DESCRIPCIONES = { general: "Toda la empresa", "sede-a": "Solo personal de la Sede A", "sede-b": "Solo personal de la Sede B", admin: "Solo administradores" };
+function pintarCanales() {
+  const nombres = S.canales.size ? Array.from(S.canales.keys()) : Object.keys(DESCRIPCIONES);
+  $("#s-canales").replaceChildren(...nombres.map((n) => {
+    const c = S.canales.get(n) || { acceso: true, n: 0 };
+    const activo = n === S.canal;
+    const b = h("button", { class: "item-canal" + (activo ? " activo" : ""), title: c.desc || DESCRIPCIONES[n] || "",
+      onclick: () => { if (n !== S.canal) api("/api/comando", { nombre: "canal", valor: n }).catch((e) => denegado("No se pudo cambiar de canal", e.message)); } },
+      h("span", { style: "font-weight:600;text-transform:uppercase;letter-spacing:.6px", text: "#" + n }));
+    const extra = h("span", { style: "margin-left:auto;display:inline-flex;align-items:center;gap:8px;font-size:11px;color:var(--suave)" });
+    if (c.n) extra.append(h("span", { title: "conectados en este canal", text: String(c.n) }));
+    if (!c.acceso) extra.append(svg("candado", 13, "currentColor", "", "2"), h("span", { class: "oculto", text: "sin acceso" }));
+    b.append(extra);
+    return b;
+  }));
+  const c = S.canales.get(S.canal);
+  $("#m-canal").textContent = "#" + S.canal.toUpperCase();
+  $("#m-desc").textContent = (c && c.desc) || DESCRIPCIONES[S.canal] || "";
+  $("#m-texto").placeholder = S.privadoA ? "Mensaje privado para " + S.privadoA + "…" : "Escribe un mensaje en #" + S.canal.toUpperCase() + "…";
+}
+
+function noLeidosDe(nombre) { return S.notifs.filter((n) => n.tipo === "privado" && n.de === nombre && !n.leido).length; }
+function pintarPersonas() {
+  const lista = Array.from(S.personas.entries()).sort((a, b) => (a[1].yo ? -1 : b[1].yo ? 1 : a[0].localeCompare(b[0])));
+  $("#s-titulo-personas").textContent = "Conectados · " + lista.length;
+  $("#s-nota-personas").textContent = S.perfil.esAdmin ? "Toca a alguien para escribirle en privado" : "Ves a quienes escriben o entran desde que llegaste. Toca a alguien para escribirle en privado.";
+  $("#s-personas").replaceChildren(...lista.map(([nombre, p]) => {
+    const n = noLeidosDe(nombre);
+    const b = h("button", { class: "item-persona", style: S.privadoA === nombre ? "background:var(--acc-suave)" : "", onclick: () => { if (!p.yo) abrirPrivado(nombre); } },
+      h("div", { class: "avatar", style: "background:" + (p.rol === "Administrador" ? "var(--morado)" : colorDe(nombre)) }, nombre.charAt(0).toUpperCase(),
+        h("span", { style: "position:absolute;right:-1px;bottom:-1px;width:9px;height:9px;border-radius:50%;background:#22C55E;border:2px solid var(--panel)" })),
+      h("div", { style: "display:flex;flex-direction:column;min-width:0" },
+        h("span", { style: "font-weight:700", text: nombre + (p.yo ? " (tú)" : "") }),
+        h("span", { style: "font-size:11px;color:var(--suave)", text: [p.rol, p.sede].filter(Boolean).join(" · ") || "En línea" })));
+    if (n) b.append(h("span", { class: "contador badge-pop nx-pulse", "aria-label": n + " mensajes privados sin leer", text: String(n) }));
+    return b;
+  }));
+}
+
+function pintarMensajes() {
+  const zona = $("#m-zona");
+  const abajo = zona.scrollHeight - zona.scrollTop - zona.clientHeight < 120;
+  const visibles = S.items.filter((i) => i.tipo !== "msg" || i.de || i.para || i.canal === S.canal);
+  $("#m-lista").replaceChildren(...visibles.map(nodoMensaje));
+  if (abajo) zona.scrollTop = zona.scrollHeight;
+}
+
+function nodoMensaje(i) {
+  if (i.tipo === "sis") return h("div", { class: "fila", style: "justify-content:center" }, h("span", { class: "pastilla", text: i.texto }));
+  if (i.tipo === "anuncio") return h("div", { class: "fila", style: "justify-content:center" },
+    h("div", { class: "tarjeta-anuncio" }, h("span", { class: "brillo ann-shine", "aria-hidden": "true" }),
+      h("span", { class: "circulo" }, svg("campana", 18, "#8E24C9", "bell-ring-3", "2.4")),
+      h("span", { style: "position:relative;display:flex;flex-direction:column;gap:2px;min-width:0" },
+        h("span", { class: "mini-etq", style: "color:#F3E8FA" }, "Anuncio · ", h("b", { style: "font-weight:800;color:#FFF", text: i.autor }), " · " + i.hora),
+        h("span", { style: "font-weight:600;line-height:1.45;word-break:break-word", text: i.texto }))));
+  if (i.tipo === "alerta") return h("div", { class: "fila", style: "justify-content:center" },
+    h("div", { class: "tarjeta-alerta" }, h("span", { class: "circulo" }, svg("alerta", 18, "#8E24C9", "al-shake-3", "2.4")),
+      h("span", { style: "display:flex;flex-direction:column;gap:2px;min-width:0" },
+        h("span", { class: "mini-etq", text: "ALERTA_SEGURIDAD · solo administradores · " + i.hora }),
+        h("span", { style: "font-weight:600;line-height:1.45;word-break:break-word", text: i.texto }))));
+
+  // Mensaje de una persona
+  const propio = !!i.propio, privado = !!(i.de || i.para);
+  const quien = privado ? (propio ? "Privado para " + i.para : "Privado de " + i.de) : i.autor;
+  const cab = h("div", { class: "quien" }, h("span", { class: "nombre", text: quien }), h("span", { class: "sede", text: i.sede || "" }));
+  if (i.noLeido) cab.append(h("span", { class: "sin-leer nx-pulse", text: "SIN LEER" }));
+  const pie = h("div", { class: "pie", text: i.hora + " " });
+  if (propio) {
+    if (i.estado === "pendiente") pie.append(h("span", { class: "nx-spin", style: "display:inline-block;width:11px;height:11px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%" }), h("span", { text: "Pendiente" }));
+    if (i.estado === "enviado") pie.append(svg("ok", 14, "currentColor", "", "2.4"), h("span", { text: "Enviado" }));
+    if (i.estado === "recibido") pie.append(svg("doble", 18, "#F3D6FF", "", "2.4"), h("span", { text: "Recibido" }));
+  }
+  const burbuja = h("div", { class: "burbuja " + (propio ? "propia" : "ajena") + (privado ? " privada" : ""), onclick: i.noLeido ? () => abrirPrivado(i.de) : null },
+    cab, h("div", { class: "texto", text: i.texto }), pie);
+  return h("div", { class: "fila nx-in", style: "justify-content:" + (propio ? "flex-end" : "flex-start") }, burbuja);
+}
+
+function pintarPrivadoActivo() {
+  const caja = $("#m-privado");
+  caja.hidden = !S.privadoA;
+  if (!S.privadoA) return caja.replaceChildren();
+  caja.replaceChildren(h("span", { class: "chip", style: "background:var(--acc-suave);color:var(--acc-texto);font-weight:700;padding:6px 6px 6px 12px" },
+    "Mensaje privado para " + S.privadoA,
+    h("button", { "aria-label": "Quitar mensaje privado", style: "width:24px;height:24px;border:0;border-radius:50%;background:transparent;color:inherit;display:inline-flex;align-items:center;justify-content:center", onclick: () => { S.privadoA = null; pintarTodo(); } }, svg("x", 13, "currentColor", "", "2.4"))));
+}
+
+function abrirPrivado(nombre) {
+  S.privadoA = nombre;
+  S.notifs.forEach((n) => { if (n.tipo === "privado" && n.de === nombre) n.leido = true; });
+  S.items.forEach((i) => { if (i.de === nombre) i.noLeido = false; });
+  S.tarjetaPrivado = false; S.campanaAbierta = false;
+  pintarTodo(); $("#m-texto").focus();
+}
+
+function pintarDerecha() {
+  const d = $("#d-panel");
+  if (S.perfil.esAdmin) {
+    const ult = S.alertas[S.alertas.length - 1];
+    const flash = S.flashAlerta && Date.now() - S.flashAlerta < 4000;
+    const cardAl = h("div", { role: "alert", class: flash ? "al-flash" : (ult ? "al-glow" : ""), style: "padding:14px;border-radius:12px;background:var(--al-bg);border:1.5px solid var(--al-borde);color:var(--al-texto)" },
+      h("div", { style: "display:flex;align-items:center;gap:8px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.8px;font-size:12px" },
+        svg("alerta", 18, "var(--al-icono)", flash ? "al-shake" : ""), "Alerta de seguridad",
+        h("span", { style: "margin-left:auto;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--al-borde);color:#FFF;font-size:11px;display:flex;align-items:center;justify-content:center", text: String(S.alertas.length) })),
+      h("div", { style: "font-size:13px;line-height:1.5", text: ult ? ult.texto : "Sin alertas en esta sesión. Si una IP falla 3 veces en 2 minutos, el servidor avisa aquí." }),
+      ult ? h("div", { style: "font-size:11px;margin-top:4px;opacity:.85", text: "Hoy " + ult.hora + " · MonitorIntentos" }) : null);
+    const panel = h("div", { class: "caja" },
+      h("div", { style: "display:flex;align-items:center;justify-content:space-between;gap:8px" },
+        h("span", { class: "etq", style: "padding:0", text: "Panel del servidor" + (S.panel ? " · " + S.panel.hora : "") }),
+        h("button", { class: "btn btn-sec", style: "height:32px;padding:0 10px;font-size:12px", text: "Actualizar", onclick: verPanel })),
+      h("div", { class: "panel-lineas", text: S.panel ? S.panel.lineas.join("\n") : "Toca «Actualizar» para ver conectados, rechazos y logins fallidos de FastAPI." }));
+    d.replaceChildren(
+      h("div", { style: "display:flex;align-items:center;gap:8px" }, svg("escudo", 18, "var(--acc-texto)", "", "2"), h("h2", { class: "titulo", style: "margin:0;font-size:17px", text: "Panel de seguridad" })),
+      cardAl, panel,
+      h("div", { style: "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px" },
+        h("button", { class: "btn btn-sec", text: "Expulsar", onclick: abrirExpulsar }),
+        h("button", { class: "btn", text: "Anuncio", onclick: abrirAnuncio }),
+        h("button", { class: "btn btn-sec", style: "grid-column:span 2;border-style:dashed;color:var(--acc-texto)", text: "+ Nueva cuenta", onclick: abrirNuevaCuenta })),
+      h("p", { style: "margin:0;font-size:12px;line-height:1.5;color:var(--suave)", text: "Solo el rol Administrador ve este panel. El servidor revisa el rol antes de cada acción." }));
+  } else {
+    const yo = S.personas.get(S.perfil.usuario) || {};
+    const par = (a, b, color) => h("div", { class: "par" }, h("span", { text: a }), h("span", { text: b, style: color ? "color:" + color : "" }));
+    d.replaceChildren(
+      h("h2", { class: "titulo", style: "margin:0;font-size:17px", text: "Tu sesión" }),
+      h("div", { class: "caja", style: "gap:10px" },
+        par("Rol", S.perfil.rol), par("Sede y VLAN", S.sede || yo.sede || "…"), par("Tu IP", S.perfil.ipLocal || "…"),
+        par("Servidor", S.perfil.servidor), par("Conexión", S.perfil.cifrado ? "Cifrada (TLS)" : "TCP sin TLS", "var(--acc-texto)"), par("Canal", "#" + S.canal.toUpperCase())),
+      h("div", { style: "padding:14px;border-radius:12px;border:1px dashed var(--borde);font-size:13px;line-height:1.5;color:var(--suave)", text: "Las opciones de administrador (conectados, expulsar, anuncios y panel de seguridad) no aparecen para tu rol. Aunque alguien las pida, el servidor responde ACCESO_DENEGADO y lo registra." }));
+  }
+}
+
+function pintarCampana() {
+  const b = $("#h-campana");
+  const nuevos = S.notifs.filter((n) => !n.leido);
+  const hayAlerta = nuevos.some((n) => n.tipo === "alerta");
+  b.replaceChildren(svg("campana", 18, S.sonando ? (S.sonando === "alerta" ? "var(--al-borde)" : "#8E24C9") : "currentColor", S.sonando ? "bell-ring" : "", S.sonando ? "2.2" : "2"));
+  if (nuevos.length) b.append(h("span", { class: "globo badge-pop", style: hayAlerta ? "background:var(--al-borde)" : "", text: String(nuevos.length) }));
+  const menu = $("#h-menu");
+  menu.hidden = !S.campanaAbierta;
+  if (!S.campanaAbierta) return;
+  const lista = S.notifs.slice().reverse().slice(0, 30);
+  menu.replaceChildren(
+    h("div", { style: "display:flex;justify-content:space-between;align-items:center;gap:8px;padding:2px 4px 6px" },
+      h("span", { style: "font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase", text: "Notificaciones" }),
+      h("button", { style: "border:0;background:transparent;color:var(--acc-texto);font-size:12px;font-weight:600;padding:6px", text: "Marcar todo como leído", onclick: () => { S.notifs.forEach((n) => (n.leido = true)); S.items.forEach((i) => (i.noLeido = false)); S.campanaAbierta = false; S.tarjetaPrivado = false; pintarTodo(); } })),
+    lista.length ? null : h("span", { style: "padding:12px 4px;color:var(--suave);font-size:13px", text: "No tienes notificaciones." }),
+    ...lista.map((n) => {
+      const icono = n.tipo === "anuncio" ? svg("campana", 16) : n.tipo === "alerta" ? svg("alerta", 16) : svg("globo", 16);
+      const fondo = n.tipo === "anuncio" ? "background:var(--morado);color:#FFF" : n.tipo === "alerta" ? "background:var(--al-borde);color:#FFF" : "background:var(--panel2);color:var(--acc-texto)";
+      const titulo = n.tipo === "anuncio" ? "Anuncio de " + n.de : n.tipo === "alerta" ? "Alerta de seguridad" : n.de + " te escribió en privado";
+      return h("button", { class: "notif" + (n.leido ? "" : " nueva"), onclick: () => {
+          n.leido = true; S.campanaAbierta = false;
+          if (n.tipo === "privado") return abrirPrivado(n.de);
+          if (n.tipo === "alerta" && S.perfil.esAdmin) return verPanel();
+          if (n.tipo === "anuncio") bannerAnuncio(n.de, n.texto);
+          pintarTodo();
+        } },
+        h("span", { class: "ic", style: fondo }, icono),
+        h("span", { style: "flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;text-align:left" },
+          h("span", { style: "font-weight:700;font-size:13px", text: titulo }),
+          h("span", { style: "font-size:12px;color:var(--suave);overflow:hidden;text-overflow:ellipsis;white-space:nowrap", text: n.texto })),
+        n.leido ? null : h("span", { style: "flex:0 0 auto;width:9px;height:9px;border-radius:50%;background:var(--acento)" }));
+    }));
+}
+$("#h-campana").addEventListener("click", (e) => { e.stopPropagation(); if (S) { S.campanaAbierta = !S.campanaAbierta; pintarCampana(); } });
+document.addEventListener("click", (e) => { if (S && S.campanaAbierta && !e.target.closest(".menu-campana")) { S.campanaAbierta = false; pintarCampana(); } });
+
+function pintarTarjetaPrivado() {
+  const lugar = $("#tarjeta-privado");
+  const ult = S.notifs.filter((n) => n.tipo === "privado" && !n.leido).pop();
+  if (!S.tarjetaPrivado || !ult) return lugar.replaceChildren();
+  if (lugar.dataset.de === ult.de && lugar.dataset.n === String(noLeidosDe(ult.de)) && lugar.firstChild) return;
+  lugar.dataset.de = ult.de; lugar.dataset.n = String(noLeidosDe(ult.de));
+  const p = S.personas.get(ult.de) || {};
+  lugar.replaceChildren(h("div", { class: "tarjeta-privado card-up", role: "status" },
+    h("div", { style: "display:flex;align-items:center;gap:12px" },
+      h("div", { class: "avatar", style: "width:42px;height:42px;background:" + colorDe(ult.de) }, ult.de.charAt(0).toUpperCase(),
+        h("span", { class: "globo badge-pop", style: "top:-4px;right:-4px", text: String(noLeidosDe(ult.de)) })),
+      h("div", { style: "display:flex;flex-direction:column;min-width:0" },
+        h("span", { style: "font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--acc-texto)", text: "Mensaje privado sin leer" }),
+        h("span", {}, h("b", { style: "font-weight:800", text: ult.de }), " te escribió en privado"),
+        p.sede ? h("span", { style: "font-size:12px;font-weight:700;color:var(--suave)", text: p.sede }) : null)),
+    h("div", { style: "padding:10px 12px;border-radius:10px;background:var(--panel2);font-size:13px;line-height:1.5;color:var(--suave);overflow:hidden;text-overflow:ellipsis;white-space:nowrap", text: ult.texto }),
+    h("div", { style: "display:flex;justify-content:flex-end;gap:8px" },
+      h("button", { class: "btn btn-sec", style: "height:40px", text: "Después", onclick: () => { S.tarjetaPrivado = false; pintarTodo(); } }),
+      h("button", { class: "btn", style: "height:40px", text: "Leer ahora", onclick: () => abrirPrivado(ult.de) }))));
+}
+
+// ---------------- Enviar mensajes ----------------
+$("#f-mensaje").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!S) return;
+  const texto = $("#m-texto").value.trim();
+  if (!texto) return;
+  const para = S.privadoA;
+  const item = { tipo: "msg", propio: true, autor: S.perfil.usuario, sede: S.sede, texto, hora: horaAhora(), estado: "pendiente", canal: S.canal, para: para || undefined };
+  agregar(item); $("#m-texto").value = ""; pintarMensajes();
+  try {
+    await api("/api/enviar", { texto, para: para || "" });
+    if (item.estado === "pendiente") item.estado = "enviado";
+  } catch (err) {
+    S.items = S.items.filter((i) => i !== item);
+    $("#m-texto").value = texto;
+    denegado("No se envió el mensaje", err.message);
+  }
+  pintarMensajes();
+});
+
+$("#h-guardar").addEventListener("click", async () => {
+  try {
+    const r = await api("/api/historial", {});
+    avisoOk(r.cifrado ? "Historial guardado cifrado (AES-256) en " + r.ruta : "Historial guardado SIN cifrar en " + r.ruta + " (define HISTORIAL_CLAVE para cifrarlo)");
+  } catch (err) { denegado("No se guardó el historial", err.message); }
+});
+$("#h-salir").addEventListener("click", async () => {
+  if (fuente) { fuente.close(); fuente = null; }
+  try { await api("/api/salir", {}); } catch (_) {}
+  S = null; cerrarFlotantes(); ver("login"); $("#l-usuario").focus();
+});
+
+// ---------------- Ventanas del Administrador ----------------
+function modal(titulo, descripcion, cuerpo, textoBoton, alConfirmar, peligro) {
+  const error = h("div", { class: "caja-alerta", role: "alert", hidden: true });
+  const cerrar = () => $("#modales").replaceChildren();
+  const boton = h("button", { class: "btn", style: peligro ? "background:#6B1A9A" : "", text: textoBoton });
+  boton.addEventListener("click", async () => {
+    boton.disabled = true;
+    try { await alConfirmar(error, cerrar); } finally { boton.disabled = false; }
+  });
+  const fondo = h("div", { class: "fondo-modal", onclick: (e) => { if (e.target === fondo) cerrar(); } },
+    h("div", { class: "modal nx-in", role: "dialog", "aria-label": titulo },
+      h("h2", { class: "titulo", style: "margin:0;font-size:20px", text: titulo }),
+      descripcion ? h("p", { style: "margin:0;color:var(--suave);line-height:1.5;font-size:13px", text: descripcion }) : null,
+      cuerpo, error,
+      h("div", { style: "display:flex;justify-content:flex-end;gap:10px" }, h("button", { class: "btn btn-sec", text: "Cancelar", onclick: cerrar }), boton)));
+  $("#modales").replaceChildren(fondo);
+  const primero = fondo.querySelector("input,textarea,select"); if (primero) primero.focus();
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("#modales").replaceChildren(); });
+
+function abrirExpulsar() {
+  const opciones = Array.from(S.personas.entries()).filter(([n, p]) => !p.yo && p.rol !== "Administrador").map(([n]) => n);
+  const entrada = h("input", { list: "lista-expulsar", value: opciones[0] || "", placeholder: "Nombre de usuario" });
+  const cuerpo = h("label", { class: "campo" }, "Usuario", entrada, h("datalist", { id: "lista-expulsar" }, ...opciones.map((n) => h("option", { value: n }))));
+  modal("Expulsar a un usuario", "Se cierra su conexión al momento. El servidor no deja expulsar a otro Administrador.", cuerpo, "Expulsar", async (error, cerrar) => {
+    try { await api("/api/comando", { nombre: "expulsar", valor: entrada.value.trim() }); cerrar(); }
+    catch (err) { mostrarError(error, err.message); }
+  }, true);
+}
+function abrirAnuncio() {
+  const area = h("textarea", { rows: "4", maxlength: "500" });
+  modal("Anuncio para toda la empresa", "Llega a todos los conectados, en cualquier canal, con la campanita.", h("label", { class: "campo" }, "Mensaje", area), "Enviar anuncio", async (error, cerrar) => {
+    const v = area.value.trim();
+    if (!v) return mostrarError(error, "Escribe el anuncio.");
+    try { S.ultimoAnuncio = v; await api("/api/comando", { nombre: "anuncio", valor: v }); cerrar(); }
+    catch (err) { S.ultimoAnuncio = null; mostrarError(error, err.message); }
+  });
+}
+function abrirNuevaCuenta() {
+  const usuario = h("input", { autocomplete: "off" });
+  const clave = h("input", { type: "password", autocomplete: "new-password" });
+  const rol = h("select", {}, h("option", { value: "Empleado", text: "Empleado" }), h("option", { value: "Administrador", text: "Administrador" }));
+  const cuerpo = h("div", { style: "display:flex;flex-direction:column;gap:12px" },
+    h("label", { class: "campo" }, "Usuario", usuario), h("label", { class: "campo" }, "Contraseña temporal", clave), h("label", { class: "campo" }, "Rol", rol));
+  modal("Nueva cuenta", "Solo un Administrador puede crear cuentas con rol Administrador (FastAPI responde 403 a los demás).", cuerpo, "Crear cuenta", async (error) => {
+    try {
+      const r = await api("/api/admin/crear", { usuario: usuario.value.trim(), clave: clave.value, rol: rol.value });
+      clave.value = "";
+      const listo = h("div", { style: "display:flex;flex-direction:column;gap:10px" },
+        h("p", { style: "margin:0;line-height:1.5" }, "Cuenta ", h("b", { text: usuario.value.trim() }), " creada como " + r.rol + " (HTTP 201). Entrégale esta clave TOTP en persona:"),
+        h("div", { class: "secreto", text: r.totp_secret || "(sin TOTP)" }),
+        h("div", { class: "caja-alerta", text: "Se muestra una sola vez. No la pongas en capturas." }));
+      $(".modal").replaceChildren(h("h2", { class: "titulo", style: "margin:0;font-size:20px", text: "Cuenta creada" }), listo,
+        h("div", { style: "display:flex;justify-content:flex-end" }, h("button", { class: "btn", text: "Listo", onclick: () => $("#modales").replaceChildren() })));
+    } catch (err) { mostrarError(error, err.message); }
+  });
+}
+
+// ---------------- Al abrir la página ----------------
+(async function iniciar() {
+  try { CONFIG = await api("/api/config"); } catch (_) {}
+  llenarConexion({ ip: leerLocal("ip") || CONFIG.ip, puerto: leerLocal("puerto") || CONFIG.puerto, auth: leerLocal("auth") || CONFIG.auth });
+  // Si se recargó la página con una sesión abierta, volvemos directo al chat
+  try { const p = await api("/api/perfil"); entrarAlChat(p, false); }
+  catch (_) { ver("login"); $("#l-usuario").focus(); }
+})();
+</script>
+</body>
+</html>

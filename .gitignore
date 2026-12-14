@@ -11,3 +11,7 @@ auth-service/auditoria_accesos.json
 __pycache__/
 *.pyc
 .env
+
+# Historiales que guarda el chat dentro de app-go/data (nunca se suben)
+**/data/*.json
+**/data/*.enc
